@@ -116,6 +116,30 @@ resource "aws_lambda_function_url" "startup_listener" {
   authorization_type = "NONE"
 }
 
+# A public function URL needs a resource policy allowing anyone to call it. Since
+# October 2025 AWS wants both actions; with only one (or none) the link answers
+# 403 "Forbidden. Invoking a Function URL requires both ... permissions".
+resource "aws_lambda_permission" "startup_listener_url" {
+  count                  = local.listener_enabled ? 1 : 0
+  statement_id           = "FunctionURLAllowPublicAccess"
+  action                 = "lambda:InvokeFunctionUrl"
+  function_name          = aws_lambda_function.startup_listener[0].function_name
+  principal              = "*"
+  function_url_auth_type = "NONE"
+}
+
+# AWS suggests limiting this one with the lambda:InvokedViaFunctionUrl condition,
+# which needs AWS provider 6.x (invoked_via_function_url). Without it, any AWS
+# account could also call Invoke directly; that is harmless here: web requests still
+# need a signed token, and a daily check emails at most once per stop.
+resource "aws_lambda_permission" "startup_listener_invoke" {
+  count         = local.listener_enabled ? 1 : 0
+  statement_id  = "FunctionURLInvokeAllowPublicAccess"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.startup_listener[0].function_name
+  principal     = "*"
+}
+
 data "aws_iam_policy_document" "scheduler_assume" {
   statement {
     actions = ["sts:AssumeRole"]

@@ -302,6 +302,9 @@ at 8 AM, noon and 4 PM Eastern:
   instance. A GET never starts anything, because mail scanners open links. Links are
   HMAC-signed and expire after 7 days; the signing key is generated on first use and kept
   in SSM (`/cpscoreboard/startup-listener/`).
+- The link is a public Lambda function URL. Its resource policy allows both
+  `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction`, which AWS requires; without
+  them the link answers 403 Forbidden.
 - The Lambda may only start this instance.
 - The site's address doesn't change: the instance has an Elastic IP, so DNS stays correct
   across stop and start.
