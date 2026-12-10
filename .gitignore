@@ -122,6 +122,8 @@ legacy/cpscoreboard/tests/report.png
 !*.tfvars.example
 crash.log
 tfplan
+*.tfplan
+infra/plan*.txt
 
 # Terraform build output (Lambda zips)
 infra/.build/

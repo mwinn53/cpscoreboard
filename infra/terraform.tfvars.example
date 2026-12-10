@@ -11,3 +11,6 @@ app_settings = {
   # COLLECT_DIVISIONS = "Open,Middle School"
   # WATCH_TEAMS       = "19-0000,19-0001"
 }
+
+# More tags for every resource, besides Project and ManagedBy.
+# extra_tags = { Owner = "me", CostCenter = "personal" }

@@ -1,4 +1,4 @@
-# Startup listener (issue #50): while the server is stopped, a daily Lambda checks
+# Startup listener (issue #50): while the server is stopped, a Lambda checks (8 AM, noon, 4 PM Eastern)
 # whether the public scoreboard is back and emails the admin a signed link to start
 # the server. Code: lambda/startup_listener.py. Costs about $0 (free-tier Lambda and
 # Scheduler). Needs SES (mail_domain/mail_sender) and ADMIN_NOTIFY_EMAIL.
@@ -149,9 +149,9 @@ resource "aws_iam_role_policy" "startup_listener_scheduler" {
 resource "aws_scheduler_schedule" "startup_listener" {
   count                        = local.listener_enabled ? 1 : 0
   name                         = local.listener_name
-  description                  = "Daily: is the public scoreboard back while the server is stopped?"
-  schedule_expression          = "cron(0 14 * * ? *)" # 14:00 UTC = 9 or 10 AM Eastern
-  schedule_expression_timezone = "UTC"
+  description                  = "8 AM, noon and 4 PM Eastern: is the public scoreboard back while the server is stopped?"
+  schedule_expression          = "cron(0 8,12,16 * * ? *)"
+  schedule_expression_timezone = "America/New_York" # follows daylight saving time
 
   flexible_time_window {
     mode = "OFF"
@@ -167,7 +167,7 @@ resource "aws_scheduler_schedule" "startup_listener" {
 output "startup_listener" {
   description = "How to test the startup listener."
   value = !local.listener_enabled ? "Startup listener off (needs mail_domain, mail_sender and ADMIN_NOTIFY_EMAIL)" : join("\n", [
-    "Function: ${local.listener_name} (daily at 14:00 UTC)",
+    "Function: ${local.listener_name} (8 AM, noon and 4 PM Eastern)",
     "Run a check now: aws lambda invoke --function-name ${local.listener_name} --payload '{}' --cli-binary-format raw-in-base64-out out.json && cat out.json",
   ])
 }

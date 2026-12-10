@@ -126,3 +126,9 @@ variable "archive_noncurrent_days" {
   type        = number
   default     = 30
 }
+
+variable "extra_tags" {
+  description = "More tags for every resource (e.g. Owner, CostCenter), besides Project and ManagedBy."
+  type        = map(string)
+  default     = {}
+}

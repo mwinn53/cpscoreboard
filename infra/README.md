@@ -54,7 +54,7 @@ terraform output site_url
 
 ## Startup listener
 
-`startup_listener.tf` adds a daily Lambda that, while the instance is stopped, emails
+`startup_listener.tf` adds a Lambda (8 AM, noon and 4 PM Eastern) that, while the instance is stopped, emails
 the admin a signed start link once the public scoreboard is back (see the main
 README). It's created only when SES is configured (`mail_domain`, `mail_sender`) and
 `ADMIN_NOTIFY_EMAIL` is in `app_settings`. Test it with the command in
