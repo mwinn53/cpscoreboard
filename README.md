@@ -292,8 +292,8 @@ snapshot its own data volume and stop its own instance (`infra/iam.tf`). Terrafo
 supplies `PUBLIC_URL`, `AWS_INSTANCE_ID` and `DATA_VOLUME_ID`.
 
 **Next season: the startup listener.** While the server is stopped, a small Lambda
-(`infra/lambda/startup_listener.py`, `infra/startup_listener.tf`) runs once a day at
-14:00 UTC:
+(`infra/lambda/startup_listener.py`, `infra/startup_listener.tf`) runs three times a day,
+at 8 AM, noon and 4 PM Eastern:
 
 - If the server isn't stopped, there's nothing to watch.
 - If it's stopped and the public scoreboard is back (a readable board with teams), it

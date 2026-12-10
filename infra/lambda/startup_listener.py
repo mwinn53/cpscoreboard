@@ -3,7 +3,7 @@ scoreboard to come back, then email the admin a link to start the server.
 
 Runs in AWS Lambda (Python, standard library plus boto3), two ways:
 
-* **Daily check** (EventBridge Scheduler): if the instance isn't stopped, there's
+* **The check** (EventBridge Scheduler, 8 AM, noon and 4 PM Eastern): if the instance isn't stopped, there's
   nothing to watch, so it forgets any earlier email and returns. If it's stopped,
   it fetches the scores feed; "up" means a readable board with teams. The first
   time it sees the board up, it emails the admin (once per stopped period).
