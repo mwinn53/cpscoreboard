@@ -4,7 +4,23 @@
 {% set sums = view.summaries %}
 <p class="small crumbs"><a href="/analysis?division={{ division | urlencode }}">← Analysis</a> ·
   <a href="/analysis/seasons?division={{ division | urlencode }}">All seasons</a></p>
-<h1>CP-{{ view.season }} <span class="muted">· {{ division }}</span></h1>
+<h1>CP-{{ view.season }} Season Report <span class="muted">· {{ division }}</span></h1>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if season_state %}
+<div class="season-state">
+  <span class="badge {{ 'badge-closed' if season_state.closed else 'badge-open' }}">{{ 'closed' if season_state.closed else 'open' }}</span>
+  <span class="muted small">{% if season_state.closed %}Closed: {{ season_state.reason }}.{% else %}Open until the season ends
+    ({{ season_state.reason }}); it updates as the season's rounds come in.{% endif %}</span>
+  {% if me.is_admin %}
+  <form method="post" action="/analysis/seasons/{{ view.season }}/state" class="inline">
+    <input type="hidden" name="division" value="{{ division }}">
+    {% if season_state.closed %}<button type="submit" name="state" value="open">Reopen season</button>
+    {% else %}<button type="submit" name="state" value="closed">Close season</button>{% endif %}
+    {% if season_state.override %}<button type="submit" name="state" value="auto" class="link">Back to automatic</button>{% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endif %}
 {% with filename = 'CP-%s season - %s' % (view.season, division) %}{% include "_analysis_export.html" %}{% endwith %}
 <p class="narrative">{{ view.narrative | join(' ') }}</p>
 

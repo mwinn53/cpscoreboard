@@ -454,6 +454,26 @@ def test_round_setting_overrides_image_names_and_moves_the_data_set(site):  # no
     store.close()
 
 
+def test_round_setting_keeps_a_run_report_and_starts_a_new_data_set(site):  # noqa: F811
+    admin = make_admin(site)
+    app = admin.app
+    c, store, box, calls, clock = _collector(n=2)
+    c.store, c.board = app.state.analysis, app.state.board
+    app.state.collector = c
+    asyncio.run(c.collect(box["teams"][0]))                                 # images say r2
+    c.plan()
+    first = c.store.get(c.status["Middle School"].round_id)
+    assert c.store.run_report(first.id, clock.now)
+    r = admin.post("/analysis/round", data={"round_key": "r3", "division": "Middle School"}, follow_redirects=False)
+    assert r.status_code == 303 and "stays as it is" in unquote(r.headers["location"])
+    kept = c.store.get(first.id)
+    assert (kept.round_key, kept.label, kept.team_count) == ("r2", "Round 2", 1)
+    asyncio.run(c.collect(box["teams"][1]))                                 # lands in a new Round 3 data set
+    rounds = {i.round_key: i for i in c.store.rounds("Middle School")}
+    assert set(rounds) == {"r2", "r3"} and rounds["r3"].team_count == 1 and rounds["r2"].team_count == 1
+    store.close()
+
+
 def test_coaches_correct_a_teams_group(site):  # noqa: F811
     admin = make_admin(site)
     a = admin.app.state.analysis
