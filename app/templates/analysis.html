@@ -32,14 +32,15 @@
 {% if not rounds %}
 <p class="empty">No data sets for {{ division or 'this division' }} yet.</p>
 {% else %}
-<p class="small"><a href="/analysis/seasons?division={{ division | urlencode }}">Compare seasons →</a></p>
 <div class="table-wrap">
 <table class="board">
   <thead><tr><th>Report</th><th>Scores</th><th>State</th><th class="num">Teams</th><th>Images</th><th>Updated</th><th>Source</th></tr></thead>
   {% for season, rs in seasons.items() %}
   <tbody>
-  <tr class="season-row"><th colspan="7"><a href="/analysis/seasons/{{ season }}?division={{ division | urlencode }}">CP-{{ season }}</a>
-    <span class="muted small">· {{ rs | length }} report{{ 's' if rs | length != 1 }}, compare the season's rounds →</span></th></tr>
+  {% set ss = season_states.get(season) %}
+  <tr class="season-row"><th colspan="7"><a href="/analysis/seasons/{{ season }}?division={{ division | urlencode }}">CP-{{ season }} Season Report</a>
+    {% if ss %}<span class="badge {{ 'badge-closed' if ss.closed else 'badge-open' }}" title="{{ ss.reason | capitalize }}">{{ 'closed' if ss.closed else 'open' }}</span>{% endif %}
+    <span class="muted small">· {{ rs | length }} report{{ 's' if rs | length != 1 }}{% if ss and not ss.closed %}, updated as the season's rounds come in{% endif %} →</span></th></tr>
   {% for r in rs %}
   <tr><td><a href="/analysis/reports/{{ r.id }}">{{ r.title }}</a></td><td>{{ r.status }}</td>
     <td>{% if r.source != 'live' %}final{% elif r.report_run_at %}<strong>report run</strong> <span class="muted small">{{ r.report_run_at | local }}</span>{% elif r.complete_at %}complete, runs {{ (r.complete_at + run_after) | local }}{% else %}collecting{% endif %}</td>
@@ -63,6 +64,11 @@
   <button type="submit" class="primary">Compare</button>
 </form>
 {% endif %}
+<div class="compare-form">
+  <strong>Compare seasons</strong>
+  <span class="muted">every season's rounds side by side, and how our teams moved from season to season</span>
+  <a class="button primary" href="/analysis/seasons?division={{ division | urlencode }}">Compare seasons</a>
+</div>
 {% endif %}
 
 {% if me.is_admin %}

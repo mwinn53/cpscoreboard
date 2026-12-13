@@ -73,6 +73,14 @@ def _division(request: Request, store, collector, division: str) -> tuple[str, l
     return division or (configured[0] if configured else (sampled[0] if sampled else "")), choices
 
 
+def _season_states(request: Request, store) -> dict:
+    """season -> SeasonState (open or closed; app/analysis_seasons.py), from every division's data sets."""
+    from datetime import UTC, datetime
+
+    from .analysis_seasons import season_states
+    return season_states(request.app.state.board, store.rounds(), datetime.now(UTC))
+
+
 async def _get_round(store, round_id: int):
     info = await asyncio.to_thread(store.get, round_id)
     if info is None:
@@ -96,6 +104,7 @@ async def analysis_home(request: Request, division: str = "", me: Device = Depen
     for r in rounds:
         seasons.setdefault(r.season, []).append(r)
     return _page(request, "analysis.html", me=me, choices=choices, rounds=rounds, seasons=seasons,
+                 season_states=await asyncio.to_thread(_season_states, request, store),
                  on_board=_board_divisions(request), notice=request.query_params.get("notice"),
                  **_collection(request, collector, division))
 
@@ -139,7 +148,8 @@ async def throttle(request: Request, me: Device = Depends(require_coach),
 @router.post("/round", dependencies=[Depends(same_origin)])
 async def set_round(request: Request, me: Device = Depends(require_coach), round_key: Annotated[str, Form()] = "",
                     division: Annotated[str, Form()] = ""):
-    """The round being collected; the division's current live data set moves to it too."""
+    """The round being collected; the division's current live data set moves to it too, unless its report
+    has run: a final data set stays as it is, and the next team collected starts a new one."""
     _admin(me)
     store, collector = _state(request)
     if collector is None:
@@ -151,7 +161,10 @@ async def set_round(request: Request, me: Device = Depends(require_coach), round
     st = collector.status.get(division)
     if round_key and st and st.round_id:
         info = await asyncio.to_thread(store.get, st.round_id)
-        if info and info.round_key != round_key:
+        if info and info.final:
+            notice += f" CP-{info.season} {info.label}'s report has run, so it stays as it is; the next team " \
+                      f"collected starts a new {dict(ROUND_CHOICES)[round_key]} data set."
+        elif info and info.round_key != round_key:
             try:
                 await asyncio.to_thread(store.update_round, info.id, round_key=round_key)
                 notice += f" Moved the data set CP-{info.season} {info.label} to {dict(ROUND_CHOICES)[round_key]}."
@@ -394,8 +407,25 @@ async def season_page(request: Request, season: int, division: str = "", me: Dev
     view = await asyncio.to_thread(season_view, store, division, season, _home_state(request), choices)
     if not view.summaries:
         raise NotAllowed(404, f"No CP-{season} reports for {division}.")
+    states = await asyncio.to_thread(_season_states, request, store)
     return _page(request, "analysis_season.html", me=me, view=view, division=division, choices=choices,
-                 compare_top=COMPARE_TOP)
+                 compare_top=COMPARE_TOP, season_state=states.get(season),
+                 notice=request.query_params.get("notice"))
+
+
+@router.post("/seasons/{season}/state", dependencies=[Depends(same_origin)])
+async def season_state(request: Request, season: int, me: Device = Depends(require_coach),
+                       state: Annotated[str, Form()] = "", division: Annotated[str, Form()] = ""):
+    """Close or reopen a season's report by hand (admin); "auto" goes back to the automatic rule."""
+    from .analysis_seasons import CLOSED, OPEN, set_override
+    _admin(me)
+    _state(request)
+    if state not in (OPEN, CLOSED, "auto"):
+        raise NotAllowed(400, "Unknown season state.")
+    await asyncio.to_thread(set_override, request.app.state.board, season, state)
+    log.info("Device %d set CP-%d's season report to %s", me.id, season, state)
+    note = {OPEN: "kept open", CLOSED: "closed", "auto": "back to automatic"}[state]
+    return _done(f"/analysis/seasons/{season}?division={quote(division)}", f"CP-{season} Season Report: {note}.")
 
 
 @router.get("/compare", response_class=HTMLResponse)

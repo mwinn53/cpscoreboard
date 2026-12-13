@@ -10,9 +10,14 @@
 <p class="small crumbs"><a href="/analysis?division={{ info.division | urlencode }}">← Analysis</a> ·
   <a href="/analysis/seasons/{{ info.season }}?division={{ info.division | urlencode }}">CP-{{ info.season }} season</a></p>
 <h1>{{ info.title }} <span class="muted">· {{ info.division }}</span></h1>
-<p class="muted">{{ info.status | capitalize }} scores · {{ 'legacy file' if info.source == 'legacy' else 'collected from the live board' }},
+{% set preliminary = info.status == 'preliminary' %}
+<div class="{{ 'caution' if preliminary else 'muted' }}"{% if preliminary %} role="note"{% endif %}>
+  {% if preliminary %}<span class="caution-icon" aria-hidden="true">⚠</span>{% endif %}
+  <p>{% if preliminary %}<strong>Preliminary scores</strong>{% else %}{{ info.status | capitalize }} scores{% endif %} ·
+  {{ 'legacy file' if info.source == 'legacy' else 'collected from the live board' }},
   updated {{ info.sampled_at | local }}{% if info.revision > 1 %} (revision {{ info.revision }}){% endif %} ·
   images: {{ info.images | join(', ') }}</p>
+</div>
 {% with filename = info.title ~ ' - ' ~ info.division %}{% include "_analysis_export.html" %}{% endwith %}
 {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
 {% if info.report_run_at %}
