@@ -15,7 +15,9 @@ import asyncio
 import hmac
 import logging
 import time
+from datetime import date, datetime, time as dtime
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -31,6 +33,7 @@ REG_COOKIE = "cpsb_reg"
 
 CLAIM_MAX_FAILURES = 5          # wrong admin tokens per IP...
 CLAIM_WINDOW = 15 * 60          # ...per this many seconds
+SEASON_END = date(2027, 2, 28)  # pre-fills the "Set expiration" date on /admin
 CLAIM_DELAY = 1.0               # seconds each wrong token costs, to slow down guessing
 
 router = APIRouter()
@@ -269,9 +272,28 @@ async def admin_page(request: Request, admin: Device = Depends(require_admin)):
     all_devices = await asyncio.to_thread(_devices(request).list)
     groups = {s: [d for d in all_devices if d.status == s] for s in (PENDING, APPROVED, REVOKED)}
     geo = getattr(request.app.state, "geo", None)
-    return _page(request, "admin.html", groups=groups, me=admin,
+    tz = ZoneInfo(request.app.state.settings.display_timezone)
+    return _page(request, "admin.html", groups=groups, me=admin, season_end=SEASON_END.isoformat(),
+                 tz_name=datetime.combine(SEASON_END, dtime(), tz).tzname(),
+                 expiry_set=request.query_params.get("expiry_set"),
                  locate=geo.locate if geo and geo.available else (lambda ip: ""),
                  geo_attribution=ATTRIBUTION if geo and geo.available else None)
+
+
+@router.post("/admin/expiry", dependencies=[Depends(same_origin)])
+async def admin_set_expiry(request: Request, until: str = Form(""), admin: Device = Depends(require_admin)):
+    """Approved viewers' access ends at the end of ``until`` (display time zone); coaches and admins are skipped."""
+    try:
+        day = date.fromisoformat(until)
+    except ValueError:
+        raise NotAllowed(400, "Pick a date for the expiration.") from None
+    tz = ZoneInfo(request.app.state.settings.display_timezone)
+    ends = datetime.combine(day, dtime.max, tz)
+    if ends <= datetime.now(tz):
+        raise NotAllowed(400, "Pick a date in the future. To cut someone off now, use Revoke.")
+    count = await asyncio.to_thread(_devices(request).set_viewer_expiry, ends)
+    log.info("Admin device %d: set viewer expiry to %s (%d devices)", admin.id, day, count)
+    return RedirectResponse(f"/admin?expiry_set={count}", status_code=303)
 
 
 @router.post("/admin/devices/{device_id}/{action}", dependencies=[Depends(same_origin)])

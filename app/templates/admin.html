@@ -53,6 +53,15 @@
 {% else %}<p class="empty">Nobody is waiting.</p>{% endif %}
 
 <h2>Approved <span class="muted">· {{ groups.approved | length }}</span></h2>
+{% set viewers = groups.approved | rejectattr('is_admin') | rejectattr('is_coach') | list %}
+<form method="post" action="/admin/expiry" class="inline expiry-form"
+      onsubmit="return confirm('Set the expiration for {{ viewers | length }} approved viewer(s)?')">
+  <label>Expiration <input type="date" name="until" value="{{ season_end }}" required></label>
+  <button type="submit">Set expiration</button>
+</form>
+<p class="muted small">Sets the date when every approved viewer's access ends, such as the end of the season
+  (at the end of that day, {{ tz_name }}); after that they need to register again. Coaches and admins aren't changed.
+  {% if expiry_set is not none %}<strong>Updated {{ expiry_set }} device{{ '' if expiry_set == '1' else 's' }}.</strong>{% endif %}</p>
 {% if groups.approved %}
   {{ device_rows(groups.approved, [('revoke', 'Revoke', ''), ('make-coach', 'Make coach', ''), ('remove-coach', 'Remove coach', ''), ('make-admin', 'Make admin', '')]) }}
 {% else %}<p class="empty">No approved devices.</p>{% endif %}

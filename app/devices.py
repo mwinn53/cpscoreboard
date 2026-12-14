@@ -321,6 +321,17 @@ class DeviceStore:
         now = _now()
         return self._set(device_id, is_admin=True, status=APPROVED, approved_at=now, expires_at=now + self.lifetime)
 
+    def set_viewer_expiry(self, expires_at: datetime) -> int:
+        """Set when every approved viewer's access ends (e.g. the end of the season).
+
+        Admins and coaches are left alone. ``expires_at`` is aware; returns how many devices changed.
+        """
+        when = expires_at.astimezone(UTC).replace(tzinfo=None)
+        with self.lock, self.engine.begin() as conn:
+            return conn.execute(update(devices).where(
+                devices.c.status == APPROVED, devices.c.is_admin.is_(False),
+                devices.c.email.not_in(select(coaches.c.email))).values(expires_at=when)).rowcount
+
     def delete(self, device_id: int) -> bool:
         with self.lock, self.engine.begin() as conn:
             return conn.execute(delete(devices).where(devices.c.id == device_id)).rowcount > 0
