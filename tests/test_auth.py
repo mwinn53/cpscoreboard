@@ -405,3 +405,32 @@ def test_new_columns_are_added_to_an_existing_database(tmp_path):
         assert add_missing_columns(store.engine) == []  # idempotent
     finally:
         store.close()
+
+
+def test_admin_sets_the_viewer_expiration(site, tmp_path):
+    from datetime import UTC, datetime
+    admin = make_admin(site)
+    for email in ("viewer@example.com", "coach@example.com", "waiting@example.com"):
+        register(site(), site.mailer, email)
+    viewer, coach = device_id(admin, "viewer@example.com"), device_id(admin, "coach@example.com")
+    admin.post(f"/admin/devices/{viewer}/approve")
+    admin.post(f"/admin/devices/{coach}/approve")
+    admin.post(f"/admin/devices/{coach}/make-coach")
+
+    page = admin.get("/admin").text
+    assert 'value="2027-02-28"' in page and "Coaches and admins aren't changed" in page
+
+    assert admin.post("/admin/expiry", data={"until": "2020-01-01"}).status_code == 400
+    assert admin.post("/admin/expiry", data={"until": "soon"}).status_code == 400
+    r = admin.post("/admin/expiry", data={"until": "2099-02-28"})
+    assert r.status_code == 303 and r.headers["location"] == "/admin?expiry_set=1"
+    assert "Updated 1 device." in admin.get(r.headers["location"]).text
+
+    store = SnapshotStore(f"sqlite:///{(tmp_path / 'db.sqlite').as_posix()}")
+    ds = DeviceStore(store)
+    by_email = {d.email: d for d in ds.list()}
+    store.close()
+    # End of Feb 28 in New York (EST, UTC−5) is 04:59:59 UTC on Mar 1.
+    assert by_email["viewer@example.com"].expires_at.replace(microsecond=0) == datetime(2099, 3, 1, 4, 59, 59, tzinfo=UTC)
+    for untouched in ("coach@example.com", "admin@example.com", "waiting@example.com"):
+        assert by_email[untouched].expires_at.year < 2099

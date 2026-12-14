@@ -79,7 +79,7 @@ have a real-world deadline, such as the scoreboard being taken down after the se
 | `/api/teams/{team}/history` | A team's stored snapshots, oldest first (`?limit=`, default 1000) |
 | `/api/teams/{team}/images` | A watched team's latest per-image rows and their stored history |
 | `/register`, `/verify`, `/pending` | Registration: email → code → waiting for approval (public) |
-| `/admin`, `/admin/claim` | Device approval (admin only); claiming admin with the bootstrap token |
+| `/admin`, `/admin/claim` | Device approval and viewer expiration (admin only); claiming admin with the bootstrap token |
 | `/admin/board` | Board settings (admin only): default view, watchlist, district schools, collection filter, bulk import, logos |
 | `/analysis` | Analysis (coaches and admins): reports by division and season, collection progress (refreshed every 30 s), the throttle, Collect all and divisions to collect (admin), legacy import (admin), compare two reports |
 | `/analysis/reports/{id}` | A round's report: in brief, narrative, charts, our teams, images, what it takes to advance, in-round progress and pace against the top quarter, top teams, the state table, the comparisons, coaches' notes (`/analysis/rounds/{id}` redirects here). `?state=TX` reads it for another state |
@@ -196,7 +196,10 @@ The scoreboard is private. There are no passwords. A visitor registers a browser
    (365) from the approval date.
 4. **`/admin`**: approve, deny or revoke, label, delete, make a person a **coach**
    (by email: every device registered with it), or make another device an admin.
-   Coaches and admins see the **Analysis** tab. Each device shows its browser and IP when registered and when last seen,
+   Coaches and admins see the **Analysis** tab. **Set expiration** (above the Approved list,
+   pre-filled with Feb 28, 2027) moves every approved viewer's expiry to the end of the chosen
+   day in `DISPLAY_TIMEZONE`, for example the end of the season; coaches and admins aren't
+   changed, and devices approved later still get `DEVICE_LIFETIME_DAYS`. Each device shows its browser and IP when registered and when last seen,
    with an approximate location (city, region, country), and is flagged if the browser
    has changed. The approval email includes the location too. Locations come from
    DB-IP's free city database, downloaded monthly to `<DATA_DIR>/geoip/` (about
