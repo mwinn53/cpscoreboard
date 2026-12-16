@@ -16,7 +16,8 @@ fetched twice.
 * **Throttle:** how many teams are fetched at once (``analysis_concurrency``,
   default 1; 0 pauses), with a short pause after each team.
 * **Again only when needed:** a team is fetched again only if its score changes
-  after it was collected (late corrections, or a new round on the board).
+  after it was collected (late corrections, or a new round on the board). Once a round's
+  report has run, its teams are fetched again only for a new round (``same_round``).
 * **Places:** places keep moving while other teams play, so collected teams'
   board fields (places, play time, flags) are refreshed from the board for free.
 * **Progress:** per division, teams collected out of those that have played, the
@@ -40,7 +41,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 
 from .analysis_groups import board_groups
-from .analysis_store import AnalysisStore, ImageRow, TeamRow, parse_image_name, round_identity
+from .analysis_store import AnalysisStore, ImageRow, TeamRow, default_label, parse_image_name, round_identity
 from .board_config import BoardConfig
 from .scraper import TeamScore
 from .team_detail import _float, chart_url, detail_url, parse_image_chart, parse_images
@@ -72,6 +73,7 @@ class DivisionStatus:
     played: int = 0          # teams on the board with play time
     collected: int = 0       # collected at their current score
     waiting: int = 0         # done, not collected yet
+    blocked: int = 0         # of those waiting: their round's report has already run, so they can't be saved
     playing: int = 0         # still playing
     fetching: int = 0
     round_id: int | None = None   # the data set being filled
@@ -102,6 +104,7 @@ class AnalysisCollector:
         self.full_board, self.scoreboard_url, self.clock = full_board, scoreboard_url, clock
         self.moved: dict[str, tuple[int, datetime]] = {}   # team -> (play time, when it last changed)
         self.failed: dict[str, tuple[str, datetime]] = {}  # team -> (score key, when the fetch failed)
+        self.refused: dict[str, tuple[str, int]] = {}      # team -> (score key, play time): its round was final
         self.inflight: set[str] = set()
         self.tasks: set[asyncio.Task] = set()
         self.pace: float | None = None                       # seconds per team (moving average)
@@ -156,6 +159,19 @@ class AnalysisCollector:
         idle = self.clock() - seen[1]
         return idle >= GIVE_UP_AFTER or (t.play_time >= MIN_PLAY and idle >= DONE_AFTER)
 
+    def same_round(self, t: TeamScore, final: tuple[int, str], played: int | None) -> bool:
+        """Is the board still showing the round of this team's final data set (its season and round key)?
+
+        Play time starts over each round, so less of it means a new round and exactly the same means the old
+        one. More can be either: the round set by the admin decides, or, when the round comes from the image
+        names, fetching the team does (a refused save means it was the old round)."""
+        now, before = t.play_time or 0, played or 0
+        if now <= before:
+            return now == before
+        if setting := self.round_key():
+            return default_label(setting) == default_label(final[1])
+        return self.refused.get(t.team_number) == (score_key(t), now)
+
     def plan(self) -> list[TeamScore]:
         """Update each division's status; return the teams to fetch, in finishing order."""
         teams = self.full_board()
@@ -167,6 +183,8 @@ class AnalysisCollector:
             st = DivisionStatus(division)
             collected = self.store.collected(division)
             final = self.store.final_rounds(division)
+            closed = {(season, default_label(key)) for season, key in final.values()}
+            setting = default_label(self.round_key()) if self.round_key() else ""
             latest = max(collected.values(), key=lambda v: v[0], default=None)
             st.round_id = latest[0] if latest else None
             for t in teams:
@@ -175,9 +193,10 @@ class AnalysisCollector:
                 st.played += 1
                 key = score_key(t)
                 entry = collected.get(t.team_number)
-                if entry and entry[0] in final and (t.play_time or 0) >= (entry[2] or 0):
+                was_final = entry is not None and entry[0] in final
+                if was_final and self.same_round(t, final[entry[0]], entry[2]):
                     st.collected += 1     # its round's report has run: final, whatever changes later
-                elif entry and entry[1] == key:
+                elif entry and not was_final and entry[1] == key:
                     st.collected += 1
                 elif t.team_number in self.inflight:
                     st.fetching += 1
@@ -185,13 +204,17 @@ class AnalysisCollector:
                     st.playing += 1
                 else:
                     st.waiting += 1
+                    prefix = t.team_number.split("-")[0]
+                    if setting and prefix.isdigit() and (int(prefix), setting) in closed:
+                        st.blocked += 1   # saving would be refused, so don't fetch; the page says what to do
+                        continue
                     failed = self.failed.get(t.team_number)
                     if not (failed and failed[0] == key and now - failed[1] < RETRY_AFTER):
                         pending.append(t)
-            if division in self.forced and not st.waiting and not st.fetching:
+            if division in self.forced and st.waiting == st.blocked and not st.fetching:
                 self.forced.discard(division)   # the pass is done; back to the usual rule
             st.forced = division in self.forced
-            left = st.waiting + st.fetching
+            left = st.waiting - st.blocked + st.fetching
             if left and conc:
                 st.eta_seconds = left * ((self.pace or 4.0) + PAUSE) / conc
             self._countdown(st, now)
@@ -293,6 +316,7 @@ class AnalysisCollector:
         saved = await asyncio.to_thread(self.store.save_team, season, round_key, t.division, team, rows, timeline,
                                         score_key(t), now)
         if saved is None:
+            self.refused[t.team_number] = (score_key(t), t.play_time or 0)
             self.failed[t.team_number] = (score_key(t), now)
             self.last_error = (f"{t.team_number}: the CP-{season} {round_key} report has been run, so its data set is "
                                "final; set Round being collected to the new round (or reopen the data set)")
@@ -363,7 +387,7 @@ class AnalysisCollector:
             busy = False
             try:
                 await self.tick()
-                busy = any(s.waiting for s in self.status.values()) or bool(self.inflight)
+                busy = any(s.waiting > s.blocked for s in self.status.values()) or bool(self.inflight)
             except Exception as e:
                 self.last_error = str(e)
                 log.exception("Analysis collector failed")
