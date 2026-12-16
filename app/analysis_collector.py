@@ -104,7 +104,8 @@ class AnalysisCollector:
         self.full_board, self.scoreboard_url, self.clock = full_board, scoreboard_url, clock
         self.moved: dict[str, tuple[int, datetime]] = {}   # team -> (play time, when it last changed)
         self.failed: dict[str, tuple[str, datetime]] = {}  # team -> (score key, when the fetch failed)
-        self.refused: dict[str, tuple[str, int]] = {}      # team -> (score key, play time): its round was final
+        # team -> (score key, play time, (season, round)) of a save refused because that round was final
+        self.refused: dict[str, tuple[str, int, tuple[int, str]]] = {}
         self.inflight: set[str] = set()
         self.tasks: set[asyncio.Task] = set()
         self.pace: float | None = None                       # seconds per team (moving average)
@@ -164,13 +165,13 @@ class AnalysisCollector:
 
         Play time starts over each round, so less of it means a new round and exactly the same means the old
         one. More can be either: the round set by the admin decides, or, when the round comes from the image
-        names, fetching the team does (a refused save means it was the old round)."""
+        names, fetching the team does (a save refused by the same data set means it was the old round)."""
         now, before = t.play_time or 0, played or 0
         if now <= before:
             return now == before
         if setting := self.round_key():
             return default_label(setting) == default_label(final[1])
-        return self.refused.get(t.team_number) == (score_key(t), now)
+        return self.refused.get(t.team_number) == (score_key(t), now, final)
 
     def plan(self) -> list[TeamScore]:
         """Update each division's status; return the teams to fetch, in finishing order."""
@@ -205,7 +206,13 @@ class AnalysisCollector:
                 else:
                     st.waiting += 1
                     prefix = t.team_number.split("-")[0]
-                    if setting and prefix.isdigit() and (int(prefix), setting) in closed:
+                    refused = self.refused.get(t.team_number)
+                    if setting:
+                        shut = prefix.isdigit() and (int(prefix), setting) in closed
+                    else:   # the round comes from the image names: known once a save was refused
+                        shut = refused is not None and refused[:2] == (key, t.play_time) \
+                            and refused[2] in final.values()
+                    if shut:
                         st.blocked += 1   # saving would be refused, so don't fetch; the page says what to do
                         continue
                     failed = self.failed.get(t.team_number)
@@ -316,7 +323,7 @@ class AnalysisCollector:
         saved = await asyncio.to_thread(self.store.save_team, season, round_key, t.division, team, rows, timeline,
                                         score_key(t), now)
         if saved is None:
-            self.refused[t.team_number] = (score_key(t), t.play_time or 0)
+            self.refused[t.team_number] = (score_key(t), t.play_time or 0, (season, round_key))
             self.failed[t.team_number] = (score_key(t), now)
             self.last_error = (f"{t.team_number}: the CP-{season} {round_key} report has been run, so its data set is "
                                "final; set Round being collected to the new round (or reopen the data set)")

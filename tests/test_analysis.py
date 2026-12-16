@@ -629,3 +629,29 @@ def test_the_page_says_when_teams_missed_a_final_round(site):  # noqa: F811
     c.plan()
     assert "1 finished team isn" in admin.get("/analysis?division=Middle+School").text
     store.close()
+
+
+def test_a_skipped_team_is_reported_and_collected_after_reopening_with_the_round_from_image_names():
+    c, store, box, calls, clock = _collector(n=2)                           # the images say Round 2
+    t0, t1 = box["teams"]
+    c.set_round("r1")
+    st = _complete(c, box, clock)                                           # both teams in Round 1...
+    c.store.run_report(st.round_id, clock.now)
+    c.set_round("")                                                         # ...then the round from the image names
+    box["teams"] = [dataclasses.replace(t, play_time=t.play_time + 60) for t in (t0, t1)]
+    assert asyncio.run(c.collect(box["teams"][0]))
+    c.plan()
+    second = c.store.get(c.status["Middle School"].round_id)
+    assert second.round_key == "r2"
+    c.store.run_report(second.id, clock.now)                                # Round 2's report ran without t1
+    clock.now += timedelta(hours=5)
+    assert [t.team_number for t in c.plan()] == [t1.team_number]            # fetched once to find out its round
+    assert asyncio.run(c.collect(box["teams"][1])) is False
+    clock.now += timedelta(hours=1)
+    assert c.plan() == []
+    st = c.status["Middle School"]
+    assert (st.collected, st.blocked, st.complete) == (1, 1, False)         # missing, not collected
+    c.store.reopen(second.id)
+    assert [t.team_number for t in c.plan()] == [t1.team_number]
+    assert asyncio.run(c.collect(box["teams"][1])) and c.store.get(second.id).team_count == 2
+    store.close()
