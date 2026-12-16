@@ -17,6 +17,7 @@ from .static_files import CachedStaticFiles
 from . import (admin_archive, admin_board, admin_config, admin_server, analysis_web, auth, branding, scoreboard_url,
                team_view, templating, web)
 from .analysis_collector import AnalysisCollector
+from .analysis_groups import sync_groups
 from .analysis_store import AnalysisStore
 from .archive import Archive
 from .board_config import BoardConfig
@@ -130,6 +131,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
             scoreboard_url.apply(app.state, url)
         # Analysis: data sets (always readable); the collector needs the live board.
         app.state.analysis = AnalysisStore(store)
+        await asyncio.to_thread(sync_groups, app.state.analysis, board)  # board changes since a team was collected
         collector = collector_task = None
         if settings.scrape_mode.value != "replay":
             collector = AnalysisCollector(app.state.analysis, board, client, lambda: poller.full_board,

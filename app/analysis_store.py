@@ -16,6 +16,8 @@ legacy ones are imported from the old season files (app/analysis_legacy.py):
   history for the round (in-round comparisons).
 * ``analysis_collected``: for live data sets, which teams are in and the score
   they had when collected (a later score change collects the team again).
+* ``analysis_group_overrides``: teams whose group a coach corrected by hand, so the
+  board settings don't change it back (app/analysis_groups.py).
 
 A live data set is final once its report is **run** (``report_run_at``): by hand
 once it's complete, or 24 hours after it first was (``complete_at``). After that
@@ -127,6 +129,14 @@ analysis_collected = Table(
     Column("collected_at", DateTime, nullable=False),
     UniqueConstraint("round_id", "team_number", name="uq_analysis_collected"),
     Index("ix_analysis_collected_team", "team_number"),
+)
+
+analysis_group_overrides = Table(
+    "analysis_group_overrides", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("round_id", Integer, ForeignKey("analysis_rounds.id", ondelete="CASCADE"), nullable=False),
+    Column("team_number", String(32), nullable=False),
+    UniqueConstraint("round_id", "team_number", name="uq_analysis_group_override"),
 )
 
 # --- names ---
@@ -304,7 +314,8 @@ class AnalysisStore:
                 values.pop("label")  # keep a coach's rename
                 conn.execute(update(analysis_rounds).where(r.id == round_id)
                              .values(**values, revision=existing.revision + 1))
-                for t in (analysis_teams, analysis_images, analysis_timeline, analysis_collected):
+                for t in (analysis_teams, analysis_images, analysis_timeline, analysis_collected,
+                          analysis_group_overrides):
                     conn.execute(delete(t).where(t.c.round_id == round_id))
             if sample.teams:
                 conn.execute(insert(analysis_teams), [{"round_id": round_id, **vars(t)} for t in sample.teams])
@@ -380,9 +391,16 @@ class AnalysisStore:
                     return None
                 round_id = existing.id
                 names = {x for x in existing.images.split(",") if x}
+            values = vars(team)
+            o, old = analysis_group_overrides.c, analysis_teams.c
+            kept = conn.execute(select(old.grp, old.name).join(
+                analysis_group_overrides, (o.round_id == old.round_id) & (o.team_number == old.team_number))
+                .where(old.round_id == round_id, old.team_number == team.team_number)).first()
+            if kept:  # corrected by hand: collecting the team again keeps it
+                values = {**values, "grp": kept.grp, "name": kept.name}
             for t in (analysis_teams, analysis_images, analysis_timeline, analysis_collected):
                 conn.execute(delete(t).where(t.c.round_id == round_id, t.c.team_number == team.team_number))
-            conn.execute(insert(analysis_teams).values(round_id=round_id, **vars(team)))
+            conn.execute(insert(analysis_teams).values(round_id=round_id, **values))
             if images:
                 conn.execute(insert(analysis_images), [{"round_id": round_id, **vars(i)} for i in images])
             if timeline:
@@ -495,20 +513,45 @@ class AnalysisStore:
             conn.execute(update(analysis_rounds).where(analysis_rounds.c.id == round_id).values(**allowed))
 
     def set_team_group(self, round_id: int, team_number: str, grp: str, name: str | None = None) -> bool:
-        """Correct a team's group (ours / district / none) in a data set; bumps the revision. False if not found."""
+        """Correct a team's group (ours / district / none) in a data set; bumps the revision. False if not found.
+
+        The correction is remembered, so ``sync_groups`` and later collections keep it."""
         values = {"grp": grp} if name is None else {"grp": grp, "name": name}
         t = analysis_teams.c
         with self.store.lock, self.store.engine.begin() as conn:
             done = conn.execute(update(analysis_teams).where(t.round_id == round_id, t.team_number == team_number)
                                 .values(**values)).rowcount
             if done:
+                o = analysis_group_overrides.c
+                conn.execute(delete(analysis_group_overrides).where(o.round_id == round_id,
+                                                                    o.team_number == team_number))
+                conn.execute(insert(analysis_group_overrides).values(round_id=round_id, team_number=team_number))
                 conn.execute(update(analysis_rounds).where(analysis_rounds.c.id == round_id)
                              .values(revision=analysis_rounds.c.revision + 1))
         return bool(done)
 
+    def sync_groups(self, round_id: int, groups: dict[str, tuple[str, str]]) -> int:
+        """Set every team's (name, group) from ``groups``, except those corrected by hand; a team that isn't
+        in ``groups`` has none. Bumps the revision if anything changed; returns rows changed."""
+        t, o = analysis_teams.c, analysis_group_overrides.c
+        changed = 0
+        with self.store.lock, self.store.engine.begin() as conn:
+            by_hand = set(conn.execute(select(o.team_number).where(o.round_id == round_id)).scalars())
+            for row in conn.execute(select(t.id, t.team_number, t.name, t.grp).where(t.round_id == round_id)).all():
+                name, grp = groups.get(row.team_number, ("", ""))
+                if row.team_number in by_hand or (row.name, row.grp) == (name, grp):
+                    continue
+                conn.execute(update(analysis_teams).where(t.id == row.id).values(name=name, grp=grp))
+                changed += 1
+            if changed:
+                conn.execute(update(analysis_rounds).where(analysis_rounds.c.id == round_id)
+                             .values(revision=analysis_rounds.c.revision + 1))
+        return changed
+
     def delete_round(self, round_id: int) -> None:
         with self.store.lock, self.store.engine.begin() as conn:
-            for t in (analysis_teams, analysis_images, analysis_timeline, analysis_collected):
+            for t in (analysis_teams, analysis_images, analysis_timeline, analysis_collected,
+                      analysis_group_overrides):
                 conn.execute(delete(t).where(t.c.round_id == round_id))
             conn.execute(delete(analysis_rounds).where(analysis_rounds.c.id == round_id))
 

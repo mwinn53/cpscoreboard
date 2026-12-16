@@ -493,8 +493,9 @@
 </form>
 <h3 id="groups" class="no-print">Correct a team's group</h3>
 <p class="muted small no-print">Our teams and district teams come from the watchlist and the district schools (or, in legacy files,
-  from team names). Fix one here if it's wrong in this data set; the report updates at once. A live data set's team is
-  regrouped from the board settings if it's collected again.</p>
+  from team names). Fix one here if it's wrong in this data set; the report updates at once. Changes to the
+  watchlist or district schools also update the current season's data sets, but a team you correct here keeps your
+  correction in this one.</p>
 <form method="post" action="/analysis/reports/{{ info.id }}/group" class="inline group-form">
   <label>Team <input name="team_number" required maxlength="32" size="9" placeholder="19-1234"></label>
   <label>Group
