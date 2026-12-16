@@ -39,7 +39,8 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
-from .analysis_store import DISTRICT, EMS, AnalysisStore, ImageRow, TeamRow, parse_image_name, round_identity
+from .analysis_groups import board_groups
+from .analysis_store import AnalysisStore, ImageRow, TeamRow, parse_image_name, round_identity
 from .board_config import BoardConfig
 from .scraper import TeamScore
 from .team_detail import _float, chart_url, detail_url, parse_image_chart, parse_images
@@ -219,13 +220,6 @@ class AnalysisCollector:
 
     # --- fetching ---
 
-    def _groups(self) -> dict[str, tuple[str, str]]:
-        """team -> (name, group) from the watchlist (ours) and the district schools."""
-        out = {n: (self.board.schools.get(n, ""), DISTRICT) for n in self.board.aliases}
-        for n in self.board.watchlist:
-            out[n] = (self.board.schools.get(n, "") or self.board.watch_school, EMS)
-        return out
-
     async def _get(self, url: str, team: str) -> bytes | None:
         for attempt in range(2):
             try:
@@ -281,7 +275,7 @@ class AnalysisCollector:
                 self.last_error = f"couldn't tell which round {t.team_number}'s images are from"
                 return False
             season, round_key = current.season, current.round_key
-        name, grp = self._groups().get(t.team_number, ("", ""))
+        name, grp = board_groups(self.board).get(t.team_number, ("", ""))
         team = TeamRow(
             team_number=t.team_number, location=t.location, tier=t.tier, name=name, grp=grp, images=t.images,
             play_time=t.play_time, score_time=t.score_time, ccs_score=t.ccs_score,

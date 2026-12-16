@@ -417,12 +417,14 @@ async def season_page(request: Request, season: int, division: str = "", me: Dev
 async def season_state(request: Request, season: int, me: Device = Depends(require_coach),
                        state: Annotated[str, Form()] = "", division: Annotated[str, Form()] = ""):
     """Close or reopen a season's report by hand (admin); "auto" goes back to the automatic rule."""
+    from .analysis_groups import sync_groups
     from .analysis_seasons import CLOSED, OPEN, set_override
     _admin(me)
     _state(request)
     if state not in (OPEN, CLOSED, "auto"):
         raise NotAllowed(400, "Unknown season state.")
     await asyncio.to_thread(set_override, request.app.state.board, season, state)
+    await asyncio.to_thread(sync_groups, request.app.state.analysis, request.app.state.board)  # reopened: catch up
     log.info("Device %d set CP-%d's season report to %s", me.id, season, state)
     note = {OPEN: "kept open", CLOSED: "closed", "auto": "back to automatic"}[state]
     return _done(f"/analysis/seasons/{season}?division={quote(division)}", f"CP-{season} Season Report: {note}.")

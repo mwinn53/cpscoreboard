@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from .analysis_groups import sync_groups
 from .auth import _page, require_admin, same_origin
 from .board_config import BoardConfig
 from .branding import SLOTS, decode_png
@@ -32,6 +33,11 @@ def _poller(request: Request) -> Poller:
 async def _apply(request: Request) -> None:
     """Hand the new filter/watchlist to the poller so it takes effect without a restart."""
     await _poller(request).reconfigure(_board(request).collection_filter())
+
+
+async def _regroup(request: Request) -> None:
+    """Our teams, district teams and their names in the current season's analysis follow these settings."""
+    await asyncio.to_thread(sync_groups, request.app.state.analysis, _board(request))
 
 
 def _known(request: Request) -> tuple[list[str], list[str]]:
@@ -80,6 +86,7 @@ async def watch_add(request: Request, team: str = Form(""), admin: Device = Depe
     except ValueError as e:
         return _render(request, admin, 400, error=str(e))
     await _apply(request)
+    await _regroup(request)
     team = team.strip()
     log.info("Admin device %d: watch %s", admin.id, team)
     return _done(f"Watching {team}." if added else f"{team} was already on the watchlist.")
@@ -89,6 +96,7 @@ async def watch_add(request: Request, team: str = Form(""), admin: Device = Depe
 async def watch_remove(request: Request, team: str, admin: Device = Depends(require_admin)):
     await asyncio.to_thread(_board(request).remove_watch, team)
     await _apply(request)
+    await _regroup(request)
     log.info("Admin device %d: unwatch %s", admin.id, team)
     return _done(f"Stopped watching {team}.")
 
@@ -100,6 +108,7 @@ async def alias_set(request: Request, team: str = Form(""), alias: str = Form(""
         await asyncio.to_thread(_board(request).set_alias, team, alias)
     except ValueError as e:
         return _render(request, admin, 400, error=str(e))
+    await _regroup(request)
     team = team.strip()
     log.info("Admin device %d: alias %s = %r", admin.id, team, alias)
     return _done(f"Saved the alias for {team}." if alias.strip() else f"Removed the alias for {team}.")
@@ -122,6 +131,7 @@ async def import_legacy(request: Request, team_file: str = Form(""), lookups_fil
         return _render(request, admin, 400, error="That's too much text for the legacy files.")
     result = await asyncio.to_thread(_board(request).import_legacy, team_file, lookups_file)
     await _apply(request)
+    await _regroup(request)
     log.info("Admin device %d: legacy import %s", admin.id, result)
     notice = (f"Imported: {result.watch_added} watched teams added, {result.aliases_added} aliases added, "
               f"{result.aliases_changed} aliases changed.")
@@ -156,6 +166,7 @@ async def view_set(request: Request, default_division: str = Form(""), default_s
                    watch_label: str = Form(""), watch_school: str = Form(""),
                    admin: Device = Depends(require_admin)):
     await asyncio.to_thread(_board(request).set_view, default_division, default_state, watch_label, watch_school)
+    await _regroup(request)
     log.info("Admin device %d: default view %r / %r, watch label %r", admin.id, default_division, default_state,
              watch_label)
     return _done("Saved the scoreboard view.")

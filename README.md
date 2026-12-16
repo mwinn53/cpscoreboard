@@ -53,6 +53,7 @@ have a real-world deadline, such as the scoreboard being taken down after the se
 | `app/scoreboard_url.py` | The scoreboard address set on `/admin/config`: test fetch, and switching every live fetcher |
 | `app/analysis_store.py`, `app/analysis_collector.py`, `app/analysis_legacy.py` | Data sets for the Analysis tab: storage, the team-at-a-time collector, the legacy CSV import |
 | `app/analysis.py`, `app/analysis_narrative.py`, `app/analysis_charts.py` | A round's statistics, its written narrative and its SVG charts |
+| `app/analysis_groups.py` | Keeps our teams and the district's in the current season's data sets in step with the board settings |
 | `app/analysis_stats.py` | Rank-based tests (exact p-values for small samples), BCa bootstrap intervals, rank correlations and the Holm correction, on SciPy |
 | `app/analysis_focus.py` | Where the points went: points within reach, strengths and weaknesses by image, penalties |
 | `app/analysis_advance.py` | What it takes to advance (Middle School, CP-19 rules): the State Round projection after the Introductory Round, the combined line after the State Round, the National Finals line after the Semifinal |
@@ -481,8 +482,11 @@ across seasons.
   (CP-19 on) or 6 (the legacy seasons), told apart by how long teams played.
   Plus the top N teams (10–100), the state table and coaches' notes. A report also notes
   participation against the season's previous round and the same round last season.
-  Coaches can correct a team's group (ours / district / neither) in a data set from the
-  report page.
+  Our teams and the district's follow the watchlist and district schools: a change on
+  `/admin/board` updates every live data set of the current season, including those whose
+  report has run (also checked at startup). Earlier seasons, closed seasons and legacy
+  imports don't change. Coaches can correct a team's group (ours / district / neither) in
+  a data set from the report page; that correction is kept.
   Reports are cached in memory per data set revision; after a restart the newest ones
   are computed in the background, so the first view is quick.
 - **Statistical tests.** Scores are skewed, with ties and outliers, so the tests are
