@@ -446,11 +446,13 @@ class AnalysisStore:
         return ([ImageRow(**{c: getattr(r, c) for c in cols}) for r in imgs],
                 [(r.image, _from_db(r.at), r.score) for r in pts])
 
-    def final_rounds(self, division: str) -> set[int]:
+    def final_rounds(self, division: str) -> dict[int, tuple[int, str]]:
+        """Live data sets whose report has run: id -> (season, round key)."""
         r = analysis_rounds.c
         with self.store.lock, self.store.engine.connect() as conn:
-            return {x[0] for x in conn.execute(select(r.id).where(r.division == division, r.source == LIVE,
-                                                                  r.report_run_at.is_not(None)))}
+            return {x.id: (x.season, x.round_key) for x in conn.execute(
+                select(r.id, r.season, r.round_key).where(r.division == division, r.source == LIVE,
+                                                          r.report_run_at.is_not(None)))}
 
     def mark_complete(self, round_id: int, at: datetime | None) -> None:
         """Start (or clear, with None) the 24-hour countdown to running the report."""

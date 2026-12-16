@@ -373,7 +373,10 @@ across seasons.
   them (CP-19 Round 1 used `…_intro_r2_…` images), so the admin sets **Round being collected**
   on the Analysis page; setting it also moves the data set being filled, unless that data
   set's report has run: a final data set is kept as it is, and the next team collected
-  starts a new data set for the chosen round. A report's round can be corrected with its
+  starts a new data set for the chosen round. After a report has run, its teams are
+  collected again for the next round however long they play in it. If finished teams are
+  missing from a round whose report has already run, the page says so: **Reopen** that
+  report while the round is still on the board. A report's round can be corrected with its
   name and notes.
 - **Preliminary scores:** a preliminary report's header (scores, source, update time,
   images) is a yellow caution box with a ⚠ icon.

@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import httpx
+import pytest
 
 from app.analysis import cached_report, describe, percentile, round_report, team_curves, value_at
 from app.analysis_charts import round_charts
@@ -559,4 +560,72 @@ def test_team_page_uses_the_stored_copy_while_the_score_is_unchanged(site):  # n
     assert stored is not None and len(stored.images) == 3 and stored.history and stored.images[0].image.endswith("hsms")
     Poller.full_board = [dataclasses.replace(t, ccs_score=(t.ccs_score or 0) + 1)]   # the score moved: fetch live
     assert stored_official(state, t.team_number) is None
+    store.close()
+
+
+@pytest.mark.parametrize("change", [-600, 600])
+def test_teams_are_collected_in_the_next_round_however_long_they_play(change):
+    c, store, box, calls, clock = _collector(n=2)
+    st = _complete(c, box, clock)
+    first = st.round_id
+    c.store.run_report(first, clock.now)
+    c.set_round("state")
+    assert c.plan() == [] and c.status["Middle School"].complete           # the board still shows the old round
+    # the next round: the same score, so only the play time tells the rounds apart
+    box["teams"] = [dataclasses.replace(t, play_time=t.play_time + change) for t in box["teams"]]
+    c.plan()
+    clock.now += timedelta(hours=5)
+    assert len(c.plan()) == 2 and c.status["Middle School"].collected == 0
+    st = _complete(c, box, clock)
+    assert st.complete and st.round_id != first and c.store.get(st.round_id).round_key == "state"
+    assert c.store.get(first).team_count == 2
+    store.close()
+
+
+def test_teams_missing_from_a_final_round_are_reported_and_collected_once_reopened():
+    c, store, box, calls, clock = _collector(n=2)
+    asyncio.run(c.collect(box["teams"][0]))
+    c.plan()
+    info = c.store.get(c.status["Middle School"].round_id)
+    c.set_round(info.round_key)
+    c.store.run_report(info.id, clock.now)                                  # run without the second team
+    clock.now += timedelta(hours=5)
+    assert c.plan() == []                                                   # not fetched: the save would be refused
+    st = c.status["Middle School"]
+    assert (st.collected, st.waiting, st.blocked, st.complete) == (1, 1, 1, False)
+    c.store.reopen(info.id)
+    assert [t.team_number for t in c.plan()] == [box["teams"][1].team_number]
+    assert c.status["Middle School"].blocked == 0
+    store.close()
+
+
+def test_more_play_in_a_final_round_is_fetched_once_when_the_round_comes_from_image_names():
+    c, store, box, calls, clock = _collector(n=1)
+    st = _complete(c, box, clock)
+    c.store.run_report(st.round_id, clock.now)
+    t = box["teams"][0]
+    box["teams"] = [dataclasses.replace(t, play_time=t.play_time + 60)]
+    c.plan()
+    clock.now += timedelta(hours=5)
+    assert len(c.plan()) == 1
+    assert asyncio.run(c.collect(box["teams"][0])) is False                 # the images are from the final round
+    clock.now += timedelta(hours=1)
+    assert c.plan() == [] and c.status["Middle School"].complete
+    store.close()
+
+
+def test_the_page_says_when_teams_missed_a_final_round(site):  # noqa: F811
+    admin = make_admin(site)
+    app = admin.app
+    c, store, box, calls, clock = _collector(n=2)
+    c.store, c.board = app.state.analysis, app.state.board
+    app.state.collector = c
+    asyncio.run(c.collect(box["teams"][0]))
+    c.plan()
+    info = c.store.get(c.status["Middle School"].round_id)
+    c.set_round(info.round_key)
+    c.store.run_report(info.id, clock.now)
+    clock.now += timedelta(hours=5)
+    c.plan()
+    assert "1 finished team isn" in admin.get("/analysis?division=Middle+School").text
     store.close()

@@ -22,6 +22,11 @@
     {{ (st.eta_seconds / 60) | round(0, 'ceil') | int }} min to catch up{% endif %} · {% endif %}
     {% if st.playing %}{{ st.playing }} not finished yet{% endif %}
     {% if st.round_id %}· <a href="/analysis/reports/{{ st.round_id }}">report so far</a>{% endif %}</p>
+  {% if st.blocked %}
+  <p class="error">{{ st.blocked }} finished team{{ " isn't" if st.blocked == 1 else "s aren't" }} in the round's data set, and its report
+    has already run. If the board still shows that round, an admin can <strong>Reopen</strong> the report to collect
+    {{ 'it' if st.blocked == 1 else 'them' }}; if a new round has started, set <strong>Round being collected</strong> to it.</p>
+  {% endif %}
   {% if st.forced %}<p class="notice">Collecting all teams now, finished or not.</p>{% endif %}
   {% if st.run_at %}
   <p class="notice">Report run {{ st.run_at | local }}: the data set is final. <a href="/analysis/reports/{{ st.round_id }}">View the report</a>.</p>
