@@ -18,7 +18,9 @@ from typing import Any
 
 from sqlalchemy import (Boolean, Column, DateTime, Integer, String, Table, and_, delete, func,
                         insert, select, update)
+from sqlalchemy.engine import Connection
 
+from .board_config import app_settings
 from .store import SnapshotStore, metadata
 
 CODE_TTL = timedelta(minutes=10)
@@ -30,6 +32,7 @@ RESEND_COOLDOWN = timedelta(seconds=30)
 SEEN_UPDATE_EVERY = timedelta(minutes=5)
 
 PENDING, APPROVED, REVOKED = "pending", "approved", "revoked"
+VIEWER_EXPIRY = "viewer_expiry"  # app setting: when viewers' access ends (UTC, ISO), from "Set expiration"
 RELATIONSHIP_MAX = 200  # "Your relationship to the team", asked at registration
 
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
@@ -297,19 +300,56 @@ class DeviceStore:
         return replace(device, is_coach=coach)
 
     def set_coach(self, email: str, coach: bool) -> None:
+        """Make the person a coach, or a viewer again; their approved devices' expiry follows the role.
+
+        The viewers' expiration doesn't apply to coaches, so a new coach gets the full lifetime from
+        approval back, and a former coach gets the viewers' date. Admin devices are left alone.
+        """
         with self.lock, self.engine.begin() as conn:
             conn.execute(delete(coaches).where(coaches.c.email == email))
             if coach:
                 conn.execute(insert(coaches).values(email=email, granted_at=_now()))
+            viewers_until = self._viewer_expiry(conn)
+            for d in conn.execute(select(devices.c.id, devices.c.approved_at).where(
+                    devices.c.email == email, devices.c.status == APPROVED, devices.c.is_admin.is_(False))).all():
+                if coach:
+                    when = d.approved_at + self.lifetime if d.approved_at else None
+                else:
+                    when = viewers_until
+                if when is not None:
+                    conn.execute(update(devices).where(devices.c.id == d.id).values(expires_at=when))
 
     def _set(self, device_id: int, **values: Any) -> bool:
         with self.lock, self.engine.begin() as conn:
             return conn.execute(update(devices).where(devices.c.id == device_id).values(**values)).rowcount > 0
 
+    @staticmethod
+    def _viewer_expiry(conn: Connection) -> datetime | None:
+        """The date set for viewers (naive UTC), or None if none was set or it has passed."""
+        raw = conn.scalar(select(app_settings.c.value).where(app_settings.c.key == VIEWER_EXPIRY))
+        when = datetime.fromisoformat(raw) if raw else None
+        return when if when and when > _now() else None
+
+    def viewer_expiry(self) -> datetime | None:
+        """When viewers' access ends (aware), or None if no date was set or it has passed."""
+        with self.lock, self.engine.connect() as conn:
+            when = self._viewer_expiry(conn)
+        return when.replace(tzinfo=UTC) if when else None
+
     def approve(self, device_id: int) -> bool:
+        """Approve a device: a viewer's until the date set for viewers, if any; otherwise for the lifetime."""
         now = _now()
-        # The lifetime runs from approval, so a long wait in the queue doesn't eat into it.
-        return self._set(device_id, status=APPROVED, approved_at=now, expires_at=now + self.lifetime)
+        with self.lock, self.engine.begin() as conn:
+            row = conn.execute(select(devices.c.is_admin, coaches.c.email.label("coach")).select_from(
+                devices.outerjoin(coaches, coaches.c.email == devices.c.email))
+                .where(devices.c.id == device_id)).first()
+            if row is None:
+                return False
+            viewers_until = None if row.is_admin or row.coach else self._viewer_expiry(conn)
+            # The lifetime runs from approval, so a long wait in the queue doesn't eat into it.
+            conn.execute(update(devices).where(devices.c.id == device_id).values(
+                status=APPROVED, approved_at=now, expires_at=viewers_until or now + self.lifetime))
+            return True
 
     def revoke(self, device_id: int) -> bool:
         return self._set(device_id, status=REVOKED)
@@ -324,10 +364,13 @@ class DeviceStore:
     def set_viewer_expiry(self, expires_at: datetime) -> int:
         """Set when every approved viewer's access ends (e.g. the end of the season).
 
-        Admins and coaches are left alone. ``expires_at`` is aware; returns how many devices changed.
+        The date is kept, so viewers approved later get it too. Admins and coaches are left alone.
+        ``expires_at`` is aware; returns how many devices changed.
         """
         when = expires_at.astimezone(UTC).replace(tzinfo=None)
         with self.lock, self.engine.begin() as conn:
+            conn.execute(delete(app_settings).where(app_settings.c.key == VIEWER_EXPIRY))
+            conn.execute(insert(app_settings).values(key=VIEWER_EXPIRY, value=when.isoformat(), updated_at=_now()))
             return conn.execute(update(devices).where(
                 devices.c.status == APPROVED, devices.c.is_admin.is_(False),
                 devices.c.email.not_in(select(coaches.c.email))).values(expires_at=when)).rowcount

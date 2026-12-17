@@ -33,7 +33,7 @@ REG_COOKIE = "cpsb_reg"
 
 CLAIM_MAX_FAILURES = 5          # wrong admin tokens per IP...
 CLAIM_WINDOW = 15 * 60          # ...per this many seconds
-SEASON_END = date(2027, 2, 28)  # pre-fills the "Set expiration" date on /admin
+SEASON_END = date(2027, 2, 28)  # pre-fills "Set expiration" on /admin until a date is set
 CLAIM_DELAY = 1.0               # seconds each wrong token costs, to slow down guessing
 
 router = APIRouter()
@@ -273,8 +273,10 @@ async def admin_page(request: Request, admin: Device = Depends(require_admin)):
     groups = {s: [d for d in all_devices if d.status == s] for s in (PENDING, APPROVED, REVOKED)}
     geo = getattr(request.app.state, "geo", None)
     tz = ZoneInfo(request.app.state.settings.display_timezone)
-    return _page(request, "admin.html", groups=groups, me=admin, season_end=SEASON_END.isoformat(),
-                 tz_name=datetime.combine(SEASON_END, dtime(), tz).tzname(),
+    viewer_expiry = await asyncio.to_thread(_devices(request).viewer_expiry)
+    day = viewer_expiry.astimezone(tz).date() if viewer_expiry else SEASON_END
+    return _page(request, "admin.html", groups=groups, me=admin, season_end=day.isoformat(),
+                 viewer_expiry=viewer_expiry, tz_name=datetime.combine(day, dtime(), tz).tzname(),
                  expiry_set=request.query_params.get("expiry_set"),
                  locate=geo.locate if geo and geo.available else (lambda ip: ""),
                  geo_attribution=ATTRIBUTION if geo and geo.available else None)
@@ -282,7 +284,9 @@ async def admin_page(request: Request, admin: Device = Depends(require_admin)):
 
 @router.post("/admin/expiry", dependencies=[Depends(same_origin)])
 async def admin_set_expiry(request: Request, until: str = Form(""), admin: Device = Depends(require_admin)):
-    """Approved viewers' access ends at the end of ``until`` (display time zone); coaches and admins are skipped."""
+    """Viewers' access, for those approved now and later, ends at the end of ``until`` (display time zone).
+
+    Coaches and admins are skipped."""
     try:
         day = date.fromisoformat(until)
     except ValueError:

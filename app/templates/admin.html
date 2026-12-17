@@ -60,7 +60,8 @@
   <button type="submit">Set expiration</button>
 </form>
 <p class="muted small">Sets the date when every approved viewer's access ends, such as the end of the season
-  (at the end of that day, {{ tz_name }}); after that they need to register again. Coaches and admins aren't changed.
+  (at the end of that day, {{ tz_name }}); after that they need to register again. Viewers approved later get the same date. Coaches and admins aren't changed.
+  {% if viewer_expiry %}Viewers' access now ends {{ viewer_expiry | date }}.{% else %}No date is set for new viewers yet.{% endif %}
   {% if expiry_set is not none %}<strong>Updated {{ expiry_set }} device{{ '' if expiry_set == '1' else 's' }}.</strong>{% endif %}</p>
 {% if groups.approved %}
   {{ device_rows(groups.approved, [('revoke', 'Revoke', ''), ('make-coach', 'Make coach', ''), ('remove-coach', 'Remove coach', ''), ('make-admin', 'Make admin', '')]) }}

@@ -194,13 +194,15 @@ The scoreboard is private. There are no passwords. A visitor registers a browser
    `ADMIN_NOTIFY_EMAIL` is set.
 3. **`/pending`**: waits, polling every 10 seconds, until the admin approves this
    browser, then goes on to the scoreboard. Approval lasts `DEVICE_LIFETIME_DAYS`
-   (365) from the approval date.
+   (365) from the approval date, or for viewers until the **Set expiration** date if one is set.
 4. **`/admin`**: approve, deny or revoke, label, delete, make a person a **coach**
    (by email: every device registered with it), or make another device an admin.
    Coaches and admins see the **Analysis** tab. **Set expiration** (above the Approved list,
    pre-filled with Feb 28, 2027) moves every approved viewer's expiry to the end of the chosen
-   day in `DISPLAY_TIMEZONE`, for example the end of the season; coaches and admins aren't
-   changed, and devices approved later still get `DEVICE_LIFETIME_DAYS`. Each device shows its browser and IP when registered and when last seen,
+   day in `DISPLAY_TIMEZONE`, for example the end of the season, and viewers approved
+   later get the same date until it passes. Coaches and admins aren't changed: a viewer made a
+   coach gets `DEVICE_LIFETIME_DAYS` from approval back, and a coach made a viewer again gets
+   the viewers' date. Each device shows its browser and IP when registered and when last seen,
    with an approximate location (city, region, country), and is flagged if the browser
    has changed. The approval email includes the location too. Locations come from
    DB-IP's free city database, downloaded monthly to `<DATA_DIR>/geoip/` (about
@@ -225,7 +227,7 @@ an approved device; detailed status is at `/api/status`. In dev you can set
 | `ADMIN_BOOTSTRAP_TOKEN` | — | At least 16 characters; unset means nobody can claim admin |
 | `ADMIN_NOTIFY_EMAIL` | — | Where "waiting for approval" emails go |
 | `SECRETS_KEY` | — | Fernet key that encrypts the X keys saved on `/admin/config` (SSM SecureString in production) |
-| `DEVICE_LIFETIME_DAYS` | `365` | |
+| `DEVICE_LIFETIME_DAYS` | `365` | How long an approval lasts; viewers get the **Set expiration** date instead while one is set |
 | `MAIL_BACKEND` | `auto` | `ses`, `smtp`, `console`, or `auto`: SMTP if `SMTP_HOST` is set, SES in prod, otherwise the console log |
 | `MAIL_FROM` | `noreply@localhost` | Must be on the SES-verified domain in prod |
 | `MAIL_FROM_NAME` | `SITE_TITLE` | Sender display name |
