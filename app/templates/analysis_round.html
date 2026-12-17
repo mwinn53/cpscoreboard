@@ -217,6 +217,52 @@
   {% for img in r.images %}{{ card(img.name ~ ' (' ~ (img.total_items or '?') ~ ' items)', charts['finds:' ~ img.name]) }}{% endfor %}
 </div>
 
+{% if r.drivers %}{% set d = r.drivers %}
+<h2 id="drivers">What separated teams
+  {% call tip("drivers-help", "How the model works") %}
+  A regression on ranks: how a team's place in the score ranking follows from its completion on each image (0 if it
+  never opened it), its Cisco score and its play time. The <strong>share of the spread</strong> splits the
+  differences between teams across these. Strong teams do well on everything, so each component gets its average
+  contribution over every order of adding them. The <strong>effect</strong> is standardized: +0.50 means that a
+  team one standard deviation higher on that component placed half a standard deviation higher, with the others held
+  the same. The 95% intervals come from resampling the teams. The total is mostly the sum of these parts, so this
+  shows where the differences came from, not why.
+  {% endcall %}
+</h2>
+{{ para(n.drivers) }}
+<div class="charts">
+  {{ card('Share of the spread in scores', charts.drivers, '<p class="chart-note">The line on each bar is its 95% interval.</p>', 'wide') }}
+</div>
+<details class="table-view"><summary>The model (table)</summary>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Component</th><th class="num">Share of the spread</th><th class="num">95% CI</th>
+    <th class="num" title="Standardized effect, with the other components held the same">Effect</th><th class="num">95% CI</th></tr></thead>
+  <tbody>{% for c in d.components %}
+  <tr><td>{{ c.name }}</td><td class="num">{{ '%.0f%%' % (100 * c.share) }}</td>
+    <td class="num">{{ '%.0f' % (100 * ([c.share_ci[0], 0] | max)) }}–{{ '%.0f%%' % (100 * c.share_ci[1]) }}</td>
+    <td class="num">{{ ('%+.2f' % c.beta) | replace('-', '−') }}</td>
+    <td class="num">{{ ('%+.2f' % c.beta_ci[0]) | replace('-', '−') }} to {{ ('%+.2f' % c.beta_ci[1]) | replace('-', '−') }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+</details>
+{% if d.margins %}
+<h3>What the next items were worth</h3>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Image</th><th class="num" title="Points per item among teams without penalties that found more than the median">≈ Points per item</th>
+    <th class="num">Median items</th><th class="num">Top quarter</th><th class="num">≈ Points between them</th></tr></thead>
+  <tbody>{% for m in d.margins %}
+  <tr><td>{{ m.image }}</td><td class="num">{{ '%.1f' % m.per_item if m.per_item else '–' }}</td>
+    <td class="num">{{ m.median | num }}</td><td class="num">{{ m.top | num }}</td>
+    <td class="num">{{ '%.0f' % m.points if m.per_item else '–' }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+<p class="muted small">Items found across the whole field (0 for teams that never opened the image). Estimates: items on
+  an image aren't all worth the same, or equally hard.</p>
+{% endif %}
+{% endif %}
+
 {% set f = r.focus %}
 {% if f and r.ems %}
 <h2 id="focus">Where the points went
@@ -424,6 +470,36 @@
 </table>
 </div>
 {% endif %}
+{% endif %}
+{% if r.order %}{% set o = r.order %}
+<h3 id="order">Image order
+  {% call tip("order-help", "How the order is inferred") %}
+  A team's order is the order of its <strong>first points</strong> on each image in the 5-minute history, not when it
+  opened them. Images whose first points came within one check of each other count as started together
+  (<strong>A + B</strong>). Only teams that scored on every image are compared. The top quarter is the teams on
+  {{ o.cut | num }} points or more. Groups of 5 or more teams are tested with a Kruskal–Wallis test on the ranks,
+  adjusted (Holm) for testing both starts and full orders.
+  {% endcall %}
+</h3>
+{{ para(n.order) }}
+<div class="charts">
+  {{ card('Score by first image', charts.starts, legend, 'wide') }}
+</div>
+{% macro order_table(title, groups, p) %}
+<div class="table-wrap" style="margin-top: 1rem">
+<table class="board">
+  <thead><tr><th>{{ title }}</th><th class="num">Teams</th><th class="num">Share</th><th class="num">Of the top quarter</th>
+    <th class="num">Median score</th><th class="num" title="95% bootstrap confidence interval of the median">95% CI</th></tr></thead>
+  <tbody>{% for g in groups %}
+  <tr><td>{{ g.label }}</td><td class="num">{{ g.teams | length }}</td><td class="num">{{ '%.0f%%' % (100 * g.share) }}</td>
+    <td class="num">{{ '%.0f%%' % (100 * g.top_share) }}</td><td class="num">{{ g.score.median | num }}</td>
+    <td class="num">{% if g.ci %}{{ g.ci[0] | num }}–{{ g.ci[1] | num }}{% endif %}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% if p is not none %}<p class="muted small">Difference between the groups of 5 or more teams: {{ p | ptext }} (Holm-adjusted).</p>{% endif %}
+{% endmacro %}
+{{ order_table('Started with', o.starts, o.start_p) }}
+{% if o.images | length > 2 %}{{ order_table('Full order (the %d most common of %d)' % (o.orders | length, o.order_count) if o.order_count > o.orders | length else 'Full order', o.orders, o.order_p) }}{% endif %}
 {% endif %}
 {% else %}
 <p class="empty">No 5-minute history in this data set.</p>

@@ -22,7 +22,9 @@ from . import analysis_stats as stats
 from .analysis import FAMILIES, OurTeam, RoundSummary, cached_report, percentile, round_summary
 from .analysis_choices import Choices, Followed, comparison
 from .analysis_charts import percentile_lines
-from .analysis_narrative import (history_narrative, pair_narrative, participation_context, program_narrative,
+from .analysis_drivers import PLAY_TIME
+from .analysis_focus import CISCO
+from .analysis_narrative import (drivers_narrative, history_narrative, pair_narrative, participation_context, program_narrative,
                                  season_narrative, strength_narrative)
 from .analysis_store import FINAL, AnalysisStore, RoundInfo
 
@@ -115,6 +117,7 @@ class SeasonView:
     families: list[str] = field(default_factory=list)
     program: ProgramStats | None = None
     strength: list[FamilyStrength] = field(default_factory=list)
+    drivers: list[str] = field(default_factory=list)          # rows of the score-model table, families first
     followed: list[tuple[str, dict[int, Followed]]] = field(default_factory=list)  # team -> round id -> result
     follow_missing: list[str] = field(default_factory=list)   # followed teams in none of the season's rounds
     follow_chart: str = ""
@@ -179,8 +182,9 @@ def season_view(store: AnalysisStore, division: str, season: int, state: str,
     program = program_stats(sums)
     strength = family_strength(sums)
     view = SeasonView(season, division, sums, rows,
-                      season_narrative(sums) + program_narrative(program, sums) + strength_narrative(strength),
-                      chart, fams, program, strength)
+                      season_narrative(sums) + program_narrative(program, sums) + strength_narrative(strength)
+                      + drivers_narrative(sums), chart, fams, program, strength,
+                      [k for k in (*FAMILIES, CISCO, PLAY_TIME) if any(k in s.drivers for s in sums)])
     if choices and sums:
         _follow(view, store, state, choices)
     return view

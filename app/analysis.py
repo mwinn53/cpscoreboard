@@ -235,6 +235,8 @@ class RoundReport:
     focus: Any = None                   # where the points went (app/analysis_focus.py)
     pace: Any = None                    # pace against the top quarter (app/analysis_pace.py)
     advance: Any = None                 # what it takes to advance (app/analysis_advance.py)
+    drivers: Any = None                 # what drives the total score (app/analysis_drivers.py)
+    order: Any = None                   # the order teams worked the images in (app/analysis_order.py)
 
     def completion(self, team: str, image: str) -> float | None:
         row = self.by_team.get(team, {}).get(image)
@@ -435,8 +437,12 @@ def round_report(store: AnalysisStore, info: RoundInfo, state: str = "GA", *, ti
         report.progress = progress(curves, ems, limit)
         from .analysis_pace import pace
         report.pace = pace(report, curves, rows)
+        from .analysis_order import image_order
+        report.order = image_order(report, rows)
     from .analysis_focus import focus
     report.focus = focus(report)
+    from .analysis_drivers import drivers
+    report.drivers = drivers(report)
     from .analysis_advance import advancement
     report.advance = advancement(report, store)
     from .analysis_narrative import round_narrative
@@ -510,6 +516,7 @@ class RoundSummary:
     state_median_pct: float | None               # where the state's median team falls nationally
     ours: list[OurTeam]
     challenge_median: float | None
+    drivers: dict[str, float] = field(default_factory=dict)  # image family, Cisco, play time -> share of the spread
 
     @property
     def best_pct(self) -> float | None:
@@ -545,6 +552,15 @@ def _relative(r: RoundReport, res: TeamResult) -> dict[str, float]:
     return out
 
 
+def _driver_shares(r: RoundReport) -> dict[str, float]:
+    """The score model's shares (app/analysis_drivers.py) by image family, so rounds with different images compare."""
+    out: dict[str, float] = {}
+    for c in r.drivers.components if r.drivers else []:
+        key = image_family(c.name) if c.kind == "image" else c.name
+        out[key] = out.get(key, 0.0) + c.share
+    return out
+
+
 def round_summary(r: RoundReport) -> RoundSummary:
     scores = [t.score for t in r.teams]
     fam_field: dict[str, list[float]] = defaultdict(list)
@@ -566,4 +582,4 @@ def round_summary(r: RoundReport) -> RoundSummary:
         {f: statistics.median(v) for f, v in fam_field.items()},
         {f: statistics.median(v) for f, v in fam_ours.items()},
         percentile(st.median, scores) if st.n and scores else None, ours,
-        r.challenge.median if r.has_challenge else None)
+        r.challenge.median if r.has_challenge else None, _driver_shares(r))

@@ -601,6 +601,44 @@ def progress_legend(r: RoundReport) -> str:
     return legend(items)
 
 
+def drivers_chart(r: RoundReport, width: int = W) -> str:
+    """Each component's share of the spread in scores, with its 95% interval (app/analysis_drivers.py)."""
+    d = r.drivers
+    if not d:
+        return ""
+    left, row = 130, 30
+    height = TOP + row * len(d.components) + BOTTOM
+    xv = ticks(0, max(c.share_ci[1] for c in d.components))
+    x = Scale(0, xv[-1], left, width - RIGHT - 44)
+    parts: list[str] = []
+    for v in xv:
+        parts.append(f'<line class="grid" x1="{x(v):.1f}" x2="{x(v):.1f}" y1="{TOP - 6}" y2="{height - BOTTOM}"/>')
+    for i, c in enumerate(d.components):
+        cy = TOP + row * (i + 0.5)
+        lo, hi = (max(v, 0.0) for v in c.share_ci)
+        end = max(x(c.share), left + 1)
+        k = min(4, end - left)
+        tip = f"{c.name}: {pct(c.share)} of the spread (95% CI {pct(lo)}–{pct(hi)})"
+        parts.append(f'<text class="tick" x="{left - 8}" y="{cy + 4:.1f}" text-anchor="end">{escape(c.name)}</text>')
+        parts.append(f'<path class="bar state" d="M{left},{cy - 8:.1f}H{end - k:.1f}Q{end:.1f},{cy - 8:.1f} {end:.1f},'
+                     f'{cy - 8 + k:.1f}V{cy + 8 - k:.1f}Q{end:.1f},{cy + 8:.1f} {end - k:.1f},{cy + 8:.1f}H{left}Z"/>')
+        parts.append(f'<line class="ci" x1="{x(lo):.1f}" x2="{x(hi):.1f}" y1="{cy:.1f}" y2="{cy:.1f}"/>')
+        parts.append(f'<text class="point-label" x="{max(x(hi), end) + 8:.1f}" y="{cy + 4:.1f}">{pct(c.share)}</text>')
+        parts.append(f'<rect class="hit" x="0" y="{cy - row / 2:.1f}" width="{width}" height="{row}" '
+                     f'data-tip="{escape(tip)}"/>')
+    parts.append(f'<line class="axis" x1="{left}" x2="{left}" y1="{TOP - 6}" y2="{height - BOTTOM}"/>')
+    _x_ticks(parts, xv, x, height - BOTTOM, pct, "share of the spread in scores", width)
+    return _svg(width, height, "Share of the spread in scores, by component", parts)
+
+
+def start_boxes(r: RoundReport, width: int = W) -> str:
+    """Scores by the image a team scored on first (app/analysis_order.py)."""
+    if not r.order:
+        return ""
+    return column_boxes(r, [(g.label, [(t, t.score) for t in g.teams]) for g in r.order.starts],
+                        label="Score by the image teams started on", y_title="score", width=width)
+
+
 def advance_chart(r: RoundReport, width: int = W) -> str:
     """The projected State Round points each of our teams needs (median and likely range), per target, with
     the team's own projected score. Marked ``data-projection`` so interactive charts (#65) can toggle it."""
@@ -712,6 +750,8 @@ def round_charts(r: RoundReport) -> dict[str, str]:
         "completion": completion_boxes(r, HALF),
         "progress": progress_chart(r),
         "advance": advance_chart(r),
+        "drivers": drivers_chart(r),
+        "starts": start_boxes(r),
     }
     for img in r.images:
         charts[f"finds:{img.name}"] = finds_bars(r, img.name)

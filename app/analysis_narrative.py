@@ -123,7 +123,7 @@ def round_narrative(r) -> dict[str, list[str]]:
     sections = {
         "overview": _overview(r), "scores": _scores(r), "time": _time(r), "density": _density(r),
         "attempts": _attempts(r), "images": _images(r), "challenge": _challenge(r), "progress": _progress(r),
-        "pace": _pace(r), "advance": _advance(r),
+        "pace": _pace(r), "advance": _advance(r), "drivers": _drivers(r), "order": _order(r),
         "advance_teams": _advance_teams(r),
         "reach": _reach(r), "relative": _relative(r), "penalties": _penalties(r),
     }
@@ -539,6 +539,122 @@ def _pace(r) -> list[str]:
     return out
 
 
+NO_EFFECT = 0.05     # a standardized effect this small makes no practical difference
+
+
+def _drivers(r) -> list[str]:
+    """What drives the total score (#80)."""
+    d = r.drivers
+    if not d:
+        return []
+    top, second = d.components[:2]
+    out = [f"Across {d.teams} teams, {listing([c.name for c in d.components])} together account for {pct(d.r2)} of "
+           "the spread in the score ranking. A high figure is expected, because the total is mostly their sum; what "
+           "matters is how it splits."]
+
+    def part(c) -> str:
+        return f"{pct(c.share)} of the spread (95% CI {pct(max(c.share_ci[0], 0))}–{pct(c.share_ci[1])})"
+    if d.lead_sure:
+        out.append(f"{top.name} separated teams the most: {part(top)}, then {second.name} with {pct(second.share)}.")
+    else:
+        out.append(f"{top.name} and {second.name} separated teams about equally ({pct(top.share)} and "
+                   f"{pct(second.share)} of the spread): the difference between them could be chance.")
+    cisco = d.get("cisco")
+    if cisco and cisco not in (top, second):
+        out.append(f"Cisco accounts for {part(cisco)}.")
+    t = d.get("time")
+    if t:
+        if t.beta_ci[0] <= 0 <= t.beta_ci[1] or abs(t.beta) < NO_EFFECT:
+            out.append("Between teams with the same results on everything else, playing longer made no real "
+                       "difference: time pays only through the items it finds.")
+        else:
+            out.append(f"Between teams with the same results on everything else, those that played longer placed "
+                       f"{'higher' if t.beta > 0 else 'lower'} (standardized effect {signed2(t.beta)}).")
+    rich = next((m for m in d.margins if m.per_item), None)
+    if rich:
+        big = max(d.margins, key=lambda m: m.points)
+        out.append(f"Past the field's median, an item was worth the most on {rich.image} (≈ {rich.per_item:.1f} points "
+                   f"each). Going from the median to the top quarter was worth the most on "
+                   f"{'the same image' if big is rich else big.image}: {num(big.items)} more "
+                   f"item{'' if big.items == 1 else 's'}, ≈ {approx(big.points)} points.")
+    return out
+
+
+def signed2(v: float) -> str:
+    return f"{v:+.2f}".replace("-", "−")
+
+
+def _start(label: str) -> str:
+    from .analysis_order import SEVERAL
+    return "that started several images together" if label == SEVERAL else f"that started with {label}"
+
+
+def _order(r) -> list[str]:
+    """The order teams worked the images in (#79): observational, and it says so."""
+    from .analysis_order import SEVERAL
+    o = r.order
+    if not o:
+        return []
+    out = [f"{o.teams} of the {o.timed} teams with a 5-minute history scored on all of {listing(o.images)}, so their "
+           "orders can be compared."]
+    split = next((g for g in o.starts if g.label == SEVERAL), None)
+    single = [g for g in o.starts if g is not split]
+    bits = [f"{pct(split.share)} started several images together"] if split else []
+    if single:
+        bits.append(f"{pct(single[0].share)} started with {single[0].label}"
+                    + (", the most common single start" if len(single) > 1 else ""))
+    if bits:
+        out.append(f"Of these teams, {listing(bits)}.")
+    groups = sorted(o.tested_starts, key=lambda g: -g.score.median)
+    if o.start_test and len(groups) > 1:
+        best, rest = groups[0], groups[1:]
+        s = (f"Teams {_start(best.label)} scored a median {num(best.score.median)}, against "
+             + listing([f"{num(g.score.median)} for those {_start(g.label)}" for g in rest]) + ".")
+        e = o.start_test.eps2
+        size = "small" if e < 0.06 else "moderate" if e < 0.14 else "large"
+        if o.start_p < 0.05:
+            s += (f" The starts differ more than chance would explain (Kruskal–Wallis, Holm-adjusted "
+                  f"{p_text(o.start_p)}), but the effect is {size}: the start accounts for about {pct(e)} of the "
+                  "spread in scores.")
+        else:
+            s += f" Differences this size are within what chance produces ({p_text(o.start_p)})."
+        out.append(s)
+    if o.top_n:
+        g = max(o.starts, key=lambda g: g.top_share - g.share)
+        if g.top_share - g.share >= 0.08:
+            out.append(f"In the top quarter, {pct(g.top_share)} of teams {_start(g.label)[5:]}, against "
+                       f"{pct(g.share)} of all these teams.")
+    for t in o.ours:
+        out.append(f"{t.label}: {t.order}" + (f" (no points on {listing(t.missing)})" if t.missing else "") + ".")
+    out.append("This shows what went together, not what caused it: stronger and larger teams may choose a different "
+               "order, or be able to split up.")
+    return out
+
+
+def _order_summary(r) -> str | None:
+    """Only when the starts differ and the best one clearly beats the next, not just by a hair."""
+    from .analysis_stats import mann_whitney
+    o = r.order
+    if not o or o.start_p is None or o.start_p >= 0.05:
+        return None
+    best, second = sorted(o.tested_starts, key=lambda g: -g.score.median)[:2]
+    if not mann_whitney([t.score for t in best.teams], [t.score for t in second.teams]).significant:
+        return None
+    return (f"Teams {_start(best.label)} scored the highest median ({num(best.score.median)}); stronger teams may "
+            "simply work that way, so treat it as something to try in practice.")
+
+
+def _drivers_summary(r) -> str | None:
+    d = r.drivers
+    if not d:
+        return None
+    top, second = d.components[:2]
+    if d.lead_sure:
+        return f"What separated teams the most: {top.name} ({pct(top.share)} of the spread in scores)."
+    return (f"What separated teams the most: {top.name} and {second.name}, about equally "
+            f"({pct(top.share)} and {pct(second.share)} of the spread in scores).")
+
+
 def chance_number(v: float) -> str:
     """A projected probability: never 0% or 100%, it's a model."""
     return "<1%" if v < 0.005 else ">99%" if v > 0.995 else f"{100 * v:.0f}%"
@@ -697,8 +813,9 @@ def _summary(r) -> list[str]:
     if pen:
         out.append(f"Watch the penalties on {listing([x.image for x in pen])}: our teams took them more often than "
                    "the field.")
-    if line := _pace_summary(r):
-        out.append(line)
+    for line in (_drivers_summary(r), _pace_summary(r), _order_summary(r)):
+        if line:
+            out.append(line)
     if line := _advance_summary(r):
         out.append(line)
     a = r.attempts
@@ -807,6 +924,19 @@ def program_narrative(p, sums: list) -> list[str]:
                    + ("a significant pattern" if p.state_test.significant else "not a significant pattern")
                    + f" ({p_text(p.state_test.p)}).")
     return out
+
+
+def drivers_narrative(summaries: list) -> list[str]:
+    """Did the same component separate teams in every round (#80)?"""
+    rows = [(s.info.label, max(s.drivers, key=lambda k: s.drivers[k])) for s in summaries if s.drivers]
+    if len(rows) < 2:
+        return []
+    names = [name for _, name in rows]
+    lead = max(dict.fromkeys(names), key=names.count)
+    if names.count(lead) == len(rows):
+        return [f"{lead} separated teams the most in all {len(rows)} rounds modeled."]
+    return ["What separated teams the most changed between rounds: "
+            + listing([f"{name} in {label}" for label, name in rows]) + "."]
 
 
 def strength_narrative(rows: list) -> list[str]:
