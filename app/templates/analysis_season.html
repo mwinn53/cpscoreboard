@@ -128,5 +128,19 @@
 </div>
 <p class="muted small">Our median team's completion / the division's median completion.</p>
 {% endif %}
+{% if view.drivers %}
+<h2>What separated teams, by round</h2>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Component</th>{% for s in sums %}<th class="num">{{ s.info.label }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for k in view.drivers %}
+  <tr><td>{{ k }}</td>{% for s in sums %}{% set v = s.drivers.get(k) %}
+    <td class="num{{ ' strong' if v is not none and v == s.drivers.values() | max }}">{% if v is not none %}{{ '%.0f%%' % (100 * v) }}{% else %}<span class="muted">–</span>{% endif %}</td>{% endfor %}</tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+<p class="muted small">Each component's share of the spread in the division's scores (the largest is bold), from the
+  model on each round's report. A family with two images in a round counts both.</p>
+{% endif %}
 <script src="{{ static_url('analysis_charts.js') }}" defer></script>
 {% endblock %}

@@ -66,6 +66,9 @@ def test_choices_on_the_report_and_season_pages(site):  # noqa: F811
     assert 'data-follow="19-0002 19-0003 19-9999"' in page and "<h3>Teams we follow</h3>" in page
     assert "Not in this data set: 19-9999." in page and "Top 10 nationally" in page
     assert "Scores by comparison group" in page
+    chart = page.split('aria-label="Scores by comparison group')[1].split("</svg>")[0]
+    assert "Teams we follow</text>" in chart and "Our teams</text>" not in chart   # orange dots, no row
+    assert "<td>Our teams</td>" in page.split("Scores by comparison group")[1]       # the table keeps them
     assert re.search(r'<tr data-team="19-0002"><td>19-0002', page)
     season = admin.get("/analysis/seasons/19?division=Middle%20School").text
     assert "the teams we follow, percentile by round" in season and "TX median team" in season

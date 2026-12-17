@@ -16,6 +16,8 @@ small samples.
   can't be computed (e.g. a group with almost no spread).
 * ``wilcoxon_signed_rank``: are values centred above a reference (e.g. our teams'
   percentiles against 50)?
+* ``kruskal_wallis``: two or more groups (e.g. scores by the image teams started on),
+  with ε² (the share of the rank variance between the groups) as the effect size.
 * ``spearman`` and ``kendall_tau``: rank correlations with p-values.
 * ``holm``: Holm's step-down correction when several tests are read together
   (e.g. one per image family).
@@ -120,6 +122,24 @@ def wilcoxon_signed_rank(values: list[float], reference: float = 0.0) -> SignedR
     r = ranks([abs(x) for x in d])
     w = sum(rk for rk, x in zip(r, d) if x > 0)
     return SignedRank(n, sum(1 for x in d if x > 0), w, float(res.pvalue))
+
+
+@dataclass(frozen=True)
+class KruskalWallis:
+    n: int
+    groups: int
+    h: float
+    p: float
+    eps2: float        # 0 (the groups look alike) to 1 (the groups don't overlap)
+
+
+def kruskal_wallis(groups: list[list[float]]) -> KruskalWallis | None:
+    """Do the groups' scores differ? Needs two or more groups of at least 5."""
+    if len(groups) < 2 or any(len(g) < 5 for g in groups) or len({v for g in groups for v in g}) < 2:
+        return None
+    res = st.kruskal(*groups)
+    n = sum(len(g) for g in groups)
+    return KruskalWallis(n, len(groups), float(res.statistic), float(res.pvalue), float(res.statistic) / (n - 1))
 
 
 @dataclass(frozen=True)
