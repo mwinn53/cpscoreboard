@@ -10,7 +10,7 @@
   <tbody>
   {% for d in devices %}
   {% set ua_changed = d.first_ua != d.last_ua %}
-  <tr>
+  <tr id="device-{{ d.id }}">
     <td>
       <div class="strong">{{ d.email }}{% if d.is_admin %} <span class="badge">admin</span>{% endif %}{% if d.is_coach %} <span class="badge">coach</span>{% endif %}{% if d.id == me.id %} <span class="badge">you</span>{% endif %}</div>
       <form method="post" action="/admin/devices/{{ d.id }}/label" class="inline label-form">
@@ -28,10 +28,17 @@
     <td>{% if d.status == 'approved' %}{{ d.expires_at | date }}{% else %}<span class="muted">—</span>{% endif %}</td>
     <td class="actions">
       {% for action, text, style in actions %}
-        {% if not (d.id == me.id and action in ('revoke', 'delete')) and not (action == 'make-admin' and d.is_admin)
+        {% if not (d.id == me.id and action in ('revoke', 'delete', 'remove-admin')) and not (action == 'make-admin' and d.is_admin)
+              and not (action == 'remove-admin' and not d.is_admin)
               and not (action == 'make-coach' and (d.is_coach or d.is_admin)) and not (action == 'remove-coach' and not d.is_coach) %}
+        {% set ask = {
+             'delete': 'Delete the device record for ' ~ d.email ~ '?',
+             'revoke': ('Revoke ' ~ d.email ~ "'s access? They'll need to be approved again.") if d.status == 'approved'
+                       else 'Deny ' ~ d.email ~ '?',
+             'make-admin': 'Make ' ~ d.email ~ ' an admin? Admins can approve and revoke devices and change every setting.',
+             'remove-admin': 'Remove admin from ' ~ d.email ~ '?'}.get(action) %}
         <form method="post" action="/admin/devices/{{ d.id }}/{{ action }}" class="inline"
-              {% if action == 'delete' %}onsubmit="return confirm('Delete this device record?')"{% endif %}>
+              {% if ask %}onsubmit='return confirm({{ ask | tojson }})'{% endif %}>
           <button type="submit" class="{{ style }}">{{ text }}</button>
         </form>
         {% endif %}
@@ -46,6 +53,7 @@
 
 {% with active="/admin" %}{% include "_admin_nav.html" %}{% endwith %}
 <h1>Devices</h1>
+{% if done %}<p class="notice" role="status">{{ done }}</p>{% endif %}
 
 <h2>Waiting for approval <span class="muted">· {{ groups.pending | length }}</span></h2>
 {% if groups.pending %}
@@ -64,7 +72,7 @@
   {% if viewer_expiry %}Viewers' access now ends {{ viewer_expiry | date }}.{% else %}No date is set for new viewers yet.{% endif %}
   {% if expiry_set is not none %}<strong>Updated {{ expiry_set }} device{{ '' if expiry_set == '1' else 's' }}.</strong>{% endif %}</p>
 {% if groups.approved %}
-  {{ device_rows(groups.approved, [('revoke', 'Revoke', ''), ('make-coach', 'Make coach', ''), ('remove-coach', 'Remove coach', ''), ('make-admin', 'Make admin', '')]) }}
+  {{ device_rows(groups.approved, [('revoke', 'Revoke', ''), ('make-coach', 'Make coach', ''), ('remove-coach', 'Remove coach', ''), ('make-admin', 'Make admin', ''), ('remove-admin', 'Remove admin', '')]) }}
 {% else %}<p class="empty">No approved devices.</p>{% endif %}
 
 <h2>Revoked or denied <span class="muted">· {{ groups.revoked | length }}</span></h2>

@@ -155,6 +155,10 @@ class RateLimited(Exception):
     pass
 
 
+class LastAdmin(Exception):
+    """Removing this admin would leave none."""
+
+
 @dataclass(frozen=True)
 class IssuedCode:
     reg_token: str  # goes in the registration cookie
@@ -360,6 +364,26 @@ class DeviceStore:
     def make_admin(self, device_id: int) -> bool:
         now = _now()
         return self._set(device_id, is_admin=True, status=APPROVED, approved_at=now, expires_at=now + self.lifetime)
+
+    def remove_admin(self, device_id: int) -> bool:
+        """Take the admin role from a device. It becomes a viewer (or a coach, by email) again, with the
+        viewers' expiration if one is set. Raises LastAdmin rather than leave the site without an admin."""
+        with self.lock, self.engine.begin() as conn:
+            row = conn.execute(select(devices.c.email, devices.c.is_admin, devices.c.status)
+                               .where(devices.c.id == device_id)).first()
+            if row is None:
+                return False
+            if not row.is_admin:
+                return True
+            admins = conn.scalar(select(func.count()).where(and_(devices.c.is_admin, devices.c.status == APPROVED)))
+            if row.status == APPROVED and admins <= 1:
+                raise LastAdmin("This is the only admin device; make another device an admin first.")
+            coach = conn.scalar(select(func.count()).where(coaches.c.email == row.email)) > 0
+            values: dict[str, Any] = {"is_admin": False}
+            if row.status == APPROVED and not coach and (until := self._viewer_expiry(conn)):
+                values["expires_at"] = until
+            conn.execute(update(devices).where(devices.c.id == device_id).values(**values))
+            return True
 
     def set_viewer_expiry(self, expires_at: datetime) -> int:
         """Set when every approved viewer's access ends (e.g. the end of the season).

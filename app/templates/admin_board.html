@@ -4,7 +4,23 @@
 {% with active="/admin/board" %}{% include "_admin_nav.html" %}{% endwith %}
 <h1>Board settings</h1>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if notice %}<p class="notice" role="status">{{ notice }}
+  {% if undo %}<form method="post" action="/admin/board/watch" class="inline"><input type="hidden" name="team" value="{{ undo }}">
+    <button type="submit" class="link">Undo</button></form>{% endif %}</p>{% endif %}
+{% if narrower %}
+<div class="caution" role="alert" id="confirm-filter"><span class="caution-icon" aria-hidden="true">⚠</span>
+  <div><p><strong>This stops collecting {{ narrower.dropped }} team{{ 's' if narrower.dropped != 1 }}</strong> now being
+    collected. Their history so far is kept, but there will be a gap if you add them back later. The new filter
+    collects {{ narrower.describe }}: {{ narrower.kept }} teams on the board.</p>
+  <form method="post" action="/admin/board/filter" class="inline">
+    {% for l in narrower.locations %}<input type="hidden" name="locations" value="{{ l }}">{% endfor %}
+    {% for d in narrower.divisions %}<input type="hidden" name="divisions" value="{{ d }}">{% endfor %}
+    <input type="hidden" name="confirm" value="1">
+    <button type="submit" class="danger">Stop collecting them</button>
+  </form>
+  <a href="/admin/board" class="button">Keep the current filter</a></div>
+</div>
+{% endif %}
 
 <h2>Scoreboard view</h2>
 <p class="muted">What the scoreboard shows when it opens. Viewers can still change the dropdowns.</p>
@@ -38,7 +54,8 @@
     {% if t %}<td>{{ t.location }}</td><td>{{ t.division }}</td><td class="num">{{ t.place_overall }}</td>
     {% else %}<td colspan="3" class="muted">Not on the board yet</td>{% endif %}
     <td class="actions">
-      <form method="post" action="/admin/board/watch/{{ number }}/remove" class="inline">
+      <form method="post" action="/admin/board/watch/{{ number }}/remove" class="inline"
+            onsubmit='return confirm({{ ("Stop watching " ~ number ~ "?") | tojson }})'>
         <button type="submit" class="danger">Remove</button>
       </form>
     </td>

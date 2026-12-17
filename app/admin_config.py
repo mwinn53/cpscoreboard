@@ -145,7 +145,7 @@ async def competition_start(request: Request, start: Annotated[str, Form()] = ""
 async def posting(request: Request, admin: Device = Depends(require_admin),
                   enabled: Annotated[str, Form()] = "", mode: Annotated[str, Form()] = "dry_run",
                   kinds: Annotated[list[str] | None, Form()] = None,
-                  change_after_hours: Annotated[str, Form()] = "4", place_every_minutes: Annotated[str, Form()] = "30",
+                  change_after_hours: Annotated[str, Form()] = "3", place_every_minutes: Annotated[str, Form()] = "30",
                   per_hour: Annotated[str, Form()] = "10",
                   per_day: Annotated[str, Form()] = "40", footer: Annotated[str, Form()] = ""):
     if mode not in MODES:

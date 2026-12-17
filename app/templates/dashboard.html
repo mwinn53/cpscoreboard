@@ -27,7 +27,9 @@
 {% block content %}
 
 
-<div id="board" hx-get="/partials/board" hx-trigger="refresh, every {{ refresh }}s" hx-include="#filters">
+<p id="board-stale" class="caution" role="status" aria-live="polite" hidden></p>
+<div id="board" hx-get="/partials/board" hx-trigger="refresh, every {{ refresh }}s" hx-include="#filters"
+     data-refresh="{{ refresh }}">
   {% include "_board.html" %}
 </div>
 <script src="{{ static_url('board.js') }}" defer></script>

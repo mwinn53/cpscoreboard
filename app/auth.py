@@ -16,14 +16,15 @@ import hmac
 import logging
 import time
 from datetime import date, datetime, time as dtime
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from .geo import ATTRIBUTION
-from .devices import APPROVED, PENDING, REVOKED, CodeCheck, Device, DeviceStore, RateLimited, normalize_email
+from .devices import (APPROVED, PENDING, REVOKED, CodeCheck, Device, DeviceStore, LastAdmin, RateLimited,
+                      normalize_email)
 from .templating import templates
 
 log = logging.getLogger(__name__)
@@ -277,7 +278,7 @@ async def admin_page(request: Request, admin: Device = Depends(require_admin)):
     day = viewer_expiry.astimezone(tz).date() if viewer_expiry else SEASON_END
     return _page(request, "admin.html", groups=groups, me=admin, season_end=day.isoformat(),
                  viewer_expiry=viewer_expiry, tz_name=datetime.combine(day, dtime(), tz).tzname(),
-                 expiry_set=request.query_params.get("expiry_set"),
+                 expiry_set=request.query_params.get("expiry_set"), done=request.query_params.get("done"),
                  locate=geo.locate if geo and geo.available else (lambda ip: ""),
                  geo_attribution=ATTRIBUTION if geo and geo.available else None)
 
@@ -304,14 +305,15 @@ async def admin_set_expiry(request: Request, until: str = Form(""), admin: Devic
 async def admin_action(request: Request, device_id: int, action: str, label: str = Form(""),
                        admin: Device = Depends(require_admin)):
     devices = _devices(request)
-    if device_id == admin.id and action in ("revoke", "delete"):
-        raise NotAllowed(400, "You can't revoke or delete the device you're using.")
+    if device_id == admin.id and action in ("revoke", "delete", "remove-admin"):
+        raise NotAllowed(400, "You can't revoke, delete or remove admin from the device you're using.")
     handlers = {
         "approve": lambda: devices.approve(device_id),
         "revoke": lambda: devices.revoke(device_id),
         "delete": lambda: devices.delete(device_id),
         "label": lambda: devices.set_label(device_id, label),
         "make-admin": lambda: devices.make_admin(device_id),
+        "remove-admin": lambda: devices.remove_admin(device_id),
     }
     if action in ("make-coach", "remove-coach"):  # per person: applies to every device with this email
         target = await asyncio.to_thread(devices.get, device_id)
@@ -319,18 +321,42 @@ async def admin_action(request: Request, device_id: int, action: str, label: str
             raise NotAllowed(404, "No such device.")
         await asyncio.to_thread(devices.set_coach, target.email, action == "make-coach")
         log.info("Admin device %d: %s %s", admin.id, action, target.email)
-        return RedirectResponse("/admin", status_code=303)
+        return _admin_done(device_id, f"{target.email} is {'now a coach' if action == 'make-coach' else 'no longer a coach'}"
+                                      " (every device registered with that address).")
     if action not in handlers:
         raise NotAllowed(404, "Unknown action.")
     before = await asyncio.to_thread(devices.get, device_id)
-    if before is None or not await asyncio.to_thread(handlers[action]):
+    try:
+        ok = before is not None and await asyncio.to_thread(handlers[action])
+    except LastAdmin as e:
+        raise NotAllowed(400, str(e)) from None
+    if not ok:
         raise NotAllowed(404, "No such device.")
     log.info("Admin device %d: %s device %d", admin.id, action, device_id)
+    who = before.email
     if action == "approve" and before.status != APPROVED:
         await _send(request, before.email, f"{request.app.state.settings.site_title}: you're approved",
                     f"Your browser has been approved. Open the scoreboard here: {request.url_for('dashboard')}\n\n"
                     "Use the same browser you registered with.")
-    return RedirectResponse("/admin", status_code=303)
+    if action == "delete":
+        return _admin_done(None, f"Deleted the device record for {who}.")
+    after = await asyncio.to_thread(devices.get, device_id)
+    until = after.expires_at.astimezone(ZoneInfo(request.app.state.settings.display_timezone)) if after else None
+    until_text = f"{until:%b} {until.day}, {until.year}" if until else ""
+    message = {
+        "approve": f"Approved {who} until {until_text}" + ("; they've been emailed." if before.status != APPROVED else "."),
+        "revoke": f"Revoked {who}." if before.status == APPROVED else f"Denied {who}.",
+        "label": f"Saved the label for {who}.",
+        "make-admin": f"{who} is now an admin.",
+        "remove-admin": f"{who} is no longer an admin.",
+    }[action]
+    return _admin_done(device_id, message)
+
+
+def _admin_done(device_id: int | None, message: str) -> RedirectResponse:
+    """Back to /admin with what happened, at the device's row."""
+    anchor = f"#device-{device_id}" if device_id else ""
+    return RedirectResponse(f"/admin?done={quote(message)}{anchor}", status_code=303)
 
 
 @router.get("/admin/claim", response_class=HTMLResponse)

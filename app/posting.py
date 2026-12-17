@@ -79,7 +79,7 @@ class PostSettings:
     enabled: bool = True
     mode: str = "dry_run"
     kinds: set[str] = field(default_factory=lambda: set(KINDS))
-    change_after_hours: float = 4.0  # live changes only once a team has played this long
+    change_after_hours: float = 3.0  # live changes only once a team has played this long (the last hour)
     round_hours: float = ROUND_HOURS  # not a setting; tests use 6 for the legacy seasons
     place_every_minutes: int = 30    # after a team is done: at most one place update this often
     per_hour: int = 10

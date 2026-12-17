@@ -128,7 +128,14 @@ def test_admin_edits_watchlist_aliases_and_filter(site):  # noqa: F811
     assert page.status_code == 200 and "Board settings" in page.text
 
     r = admin.post("/admin/board/watch", data={"team": "17-0224"})
-    assert r.status_code == 303 and "Watching" in admin.get(r.headers["location"]).text
+    page = admin.get(r.headers["location"]).text
+    assert r.status_code == 303 and "Watching 17-0224." in page
+    r = admin.post("/admin/board/watch", data={"team": "17-9998"})                  # a typo, most likely
+    assert "on the board yet" in admin.get(r.headers["location"]).text
+    r = admin.post("/admin/board/watch/17-9998/remove")
+    page = admin.get(r.headers["location"]).text
+    assert "Stopped watching 17-9998." in page and 'name="team" value="17-9998"' in page and ">Undo<" in page
+    assert "Stop watching 17-0224?" in page                                          # Remove asks first
     assert admin.post("/admin/board/watch", data={"team": "nope"}).status_code == 400
 
     number = admin.get("/api/scores").json()["teams"][0]["team_number"]
@@ -139,6 +146,9 @@ def test_admin_edits_watchlist_aliases_and_filter(site):  # noqa: F811
     assert "Home Team" in board_html
 
     r = admin.post("/admin/board/filter", data={"locations": ["GA"], "divisions": ["Middle School"]})
+    assert r.status_code == 200 and "This stops collecting" in r.text and "Stop collecting them" in r.text
+    assert "GA" not in admin.get("/api/status").json()["collecting"]         # nothing changes until confirmed
+    r = admin.post("/admin/board/filter", data={"locations": ["GA"], "divisions": ["Middle School"], "confirm": "1"})
     assert r.status_code == 303
     status = admin.get("/api/status").json()
     assert "GA" in status["collecting"] and "Middle School" in status["collecting"]
@@ -220,7 +230,7 @@ def test_placement_counts():
 def test_dashboard_defaults_to_the_collected_division_and_state(site):  # noqa: F811
     admin = make_admin(site)
     wait_for_replay(admin)
-    admin.post("/admin/board/filter", data={"locations": ["ga"], "divisions": ["Middle School"]})
+    admin.post("/admin/board/filter", data={"locations": ["ga"], "divisions": ["Middle School"], "confirm": "1"})
 
     page = admin.get("/").text
     assert re.search(r'<option\s+selected>Middle School</option>', page)
@@ -450,3 +460,11 @@ def test_step_chart_and_round_splitting():
     ys = {int(m) for m in re.findall(r'class="tick" x="\d+" y="[\d.]+" text-anchor="end">(\d+)<', chart.svg)}
     assert min(ys) == 1  # places start at 1 (and 1 is drawn at the top)
     assert ">10 AM<" in chart.svg  # Eastern time ticks
+
+
+def test_board_marks_times_for_the_browser_and_has_a_stale_notice(site):  # noqa: F811
+    admin = make_admin(site)
+    wait_for_replay(admin)
+    page = admin.get("/").text
+    assert 'id="board-stale"' in page and 'aria-live="polite"' in page and 'data-refresh="' in page
+    assert re.search(r'class="ago" data-at="\d{4}-\d\d-\d\dT[^"]*\+00:00"', page)

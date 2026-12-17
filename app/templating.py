@@ -22,6 +22,13 @@ def _hms(seconds: int | None) -> str:
     return f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"
 
 
+def _iso(when: datetime | None) -> str:
+    """UTC ISO time for scripts (data-at on "ago" times, which static/board.js keeps counting)."""
+    if when is None:
+        return ""
+    return (when if when.tzinfo else when.replace(tzinfo=UTC)).astimezone(UTC).isoformat()
+
+
 def _ago(when: datetime | None) -> str:
     if when is None:
         return "never"
@@ -127,6 +134,6 @@ templates = Jinja2Templates(directory=Path(__file__).parent / "templates", conte
 from .static_files import static_url  # noqa: E402
 
 templates.env.globals["static_url"] = static_url
-templates.env.filters.update(hms=_hms, ago=_ago, num=_num, signed=_signed, date=_date, local=_local,
+templates.env.filters.update(hms=_hms, ago=_ago, iso=_iso, num=_num, signed=_signed, date=_date, local=_local,
                              browser=describe_ua, ptext=_ptext, mins=_mins, chance=_chance)
 templates.env.tests.update(recent=_recent)
