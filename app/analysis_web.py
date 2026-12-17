@@ -246,8 +246,9 @@ async def report_page(request: Request, round_id: int, top: int = 25, state: str
         report = cached_report(store, info, st)
         cmp = comparison(report, choices)
         charts = round_charts(report)
-        charts["compare"] = compare_strips(report, [(g.label, g.teams, g.key == "state") for g in cmp.groups],
-                                           choices.teams)
+        # Our teams stand out in every row (orange), so the chart has no row of their own; the table keeps one.
+        charts["compare"] = compare_strips(report, [(g.label, g.teams, g.key == "state") for g in cmp.groups
+                                                    if g.key != "ours"], choices.teams)
         return st, report, charts, round_context(store, info, st), cmp
     state, report, charts, context, cmp = await asyncio.to_thread(build)
     status = None

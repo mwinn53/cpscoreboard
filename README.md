@@ -433,7 +433,7 @@ across seasons.
     chart, a ★ in every table, and their own table on each report;
   - **another state** and **the top N teams nationally** (off, 10, 25, 50 or 100):
     a chart and a table of the groups (nation, our state, that state, the top N, the
-    teams we follow, our teams), each tested against our state;
+    teams we follow, and in the table our teams), each tested against our state;
   - the season page draws the followed teams' percentile by round, with the chosen
     state's median team beside ours.
 - **What it takes to advance** (Middle School reports from CP-18 on). From the CP-19
