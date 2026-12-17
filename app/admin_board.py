@@ -13,6 +13,7 @@ from .analysis_groups import sync_groups
 from .auth import _page, require_admin, same_origin
 from .board_config import BoardConfig
 from .branding import SLOTS, decode_png
+from .collection import CollectionFilter
 from .devices import Device
 from .poller import Poller
 
@@ -50,13 +51,14 @@ def _known(request: Request) -> tuple[list[str], list[str]]:
 
 
 def _render(request: Request, admin: Device, status_code: int = 200, error: str | None = None,
-            notice: str | None = None) -> HTMLResponse:
+            notice: str | None = None, narrower: dict | None = None) -> HTMLResponse:
     board, poller = _board(request), _poller(request)
     locations, divisions = _known(request)
     by_number = {t.team_number: t for t in poller.full_board or poller.state.teams}
     return _page(request, "admin_board.html", status_code, me=admin, error=error, slots=SLOTS,
                  custom_logos={s for s, v in request.app.state.branding.versions().items() if v},
-                 notice=notice or request.query_params.get("notice"),
+                 notice=notice or request.query_params.get("notice"), undo=request.query_params.get("undo"),
+                 narrower=narrower,
                  watch=[(n, by_number.get(n)) for n in board.watchlist],
                  aliases=sorted(board.aliases.items()),
                  known_locations=locations, known_divisions=divisions,
@@ -69,9 +71,10 @@ def _render(request: Request, admin: Device, status_code: int = 200, error: str 
                  board_size=poller.state.board_size, collected=len(poller.state.teams))
 
 
-def _done(notice: str) -> RedirectResponse:
+def _done(notice: str, undo: str = "") -> RedirectResponse:
     from urllib.parse import quote
-    return RedirectResponse(f"/admin/board?notice={quote(notice)}", status_code=303)
+    extra = f"&undo={quote(undo)}" if undo else ""
+    return RedirectResponse(f"/admin/board?notice={quote(notice)}{extra}", status_code=303)
 
 
 @router.get("", response_class=HTMLResponse, name="admin_board")
@@ -89,7 +92,11 @@ async def watch_add(request: Request, team: str = Form(""), admin: Device = Depe
     await _regroup(request)
     team = team.strip()
     log.info("Admin device %d: watch %s", admin.id, team)
-    return _done(f"Watching {team}." if added else f"{team} was already on the watchlist.")
+    if not added:
+        return _done(f"{team} was already on the watchlist.")
+    on_board = any(t.team_number == team for t in _poller(request).full_board or _poller(request).state.teams)
+    return _done(f"Watching {team}." + ("" if on_board else " It isn't on the board yet; check the number if you "
+                                        "expected it to be."))
 
 
 @router.post("/watch/{team}/remove", dependencies=[Depends(same_origin)])
@@ -98,7 +105,7 @@ async def watch_remove(request: Request, team: str, admin: Device = Depends(requ
     await _apply(request)
     await _regroup(request)
     log.info("Admin device %d: unwatch %s", admin.id, team)
-    return _done(f"Stopped watching {team}.")
+    return _done(f"Stopped watching {team}.", undo=team)
 
 
 @router.post("/alias", dependencies=[Depends(same_origin)])
@@ -117,8 +124,16 @@ async def alias_set(request: Request, team: str = Form(""), alias: str = Form(""
 @router.post("/filter", dependencies=[Depends(same_origin)])
 async def filter_set(request: Request, admin: Device = Depends(require_admin),
                      locations: Annotated[list[str], Form()] = [],  # noqa: B006 (FastAPI form default)
-                     divisions: Annotated[list[str], Form()] = []):  # noqa: B006
-    await asyncio.to_thread(_board(request).set_filter, locations, divisions)
+                     divisions: Annotated[list[str], Form()] = [],  # noqa: B006
+                     confirm: Annotated[str, Form()] = ""):
+    poller, board = _poller(request), _board(request)
+    new = CollectionFilter.from_strings(",".join(locations), ",".join(divisions), board.watchlist)
+    dropped = sum(1 for t in poller.state.teams if not new.matches(t)) if new.active else 0
+    if dropped and confirm != "1":  # stopping collection leaves a gap in those teams' history: ask first
+        return _render(request, admin, notice=None, narrower={"dropped": dropped, "kept": len(new.apply(
+            poller.full_board or poller.state.teams)), "describe": new.describe(), "locations": locations,
+            "divisions": divisions})
+    await asyncio.to_thread(board.set_filter, locations, divisions)
     await _apply(request)
     log.info("Admin device %d: collection filter %s", admin.id, _poller(request).collect.describe())
     return _done(f"Now collecting {_poller(request).collect.describe()}.")

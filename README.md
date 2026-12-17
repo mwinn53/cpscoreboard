@@ -125,7 +125,8 @@ approved device (see [Access control](#access-control)).
 - **Watched teams** are pinned under their own heading (default "Watchlist"), without the
   School column; the main table still shows their school.
 - **Trends:** the ▸ next to a team opens a row with this round's sparklines (total score,
-  District, State, National); open rows stay open through auto-refreshes. The watched
+  District, State, National); open rows stay open through auto-refreshes, and keyboard focus
+  stays on the same team. The watched
   teams' rows open by default; one you close stays closed.
 - **Team history:** each team number links to `/teams/{team}`. Placement charts follow the
   scoreboard's order (District, State, National); the District chart appears for district
@@ -142,7 +143,9 @@ approved device (see [Access control](#access-control)).
   resets it. **Reset to 60 seconds and check now** on /admin/config snaps it back by hand (e.g.
   just before a round starts).
 - **Live updates:** the board refreshes on every change (via `/events`) and every polling
-  interval. Times are shown in `DISPLAY_TIMEZONE`.
+  interval. Times are shown in `DISPLAY_TIMEZONE`. "Data as of" keeps counting in the browser,
+  and if refreshes stop arriving (2½ polling intervals, or a failed request), a **Not updating**
+  notice stays in view above the board until the next one succeeds.
 - **Logos:** a square logo sits at each end of the header. Each can link somewhere:
   the CyberPatriot logo links to the public scoreboard, and the school logo's link is optional.
 
@@ -198,7 +201,10 @@ The scoreboard is private. There are no passwords. A visitor registers a browser
    browser, then goes on to the scoreboard. Approval lasts `DEVICE_LIFETIME_DAYS`
    (365) from the approval date, or for viewers until the **Set expiration** date if one is set.
 4. **`/admin`**: approve, deny or revoke, label, delete, make a person a **coach**
-   (by email: every device registered with it), or make another device an admin.
+   (by email: every device registered with it), or make another device an admin. Making an
+   admin, revoking, denying and deleting ask first; **Remove admin** takes the role back (never
+   from your own device, and never from the only admin left; the device becomes a viewer again, with
+   the viewers' expiration if one is set). Each action says what it did, back at that device's row.
    Coaches and admins see the **Analysis** tab. **Set expiration** (above the Approved list,
    pre-filled with Feb 28, 2027) moves every approved viewer's expiry to the end of the chosen
    day in `DISPLAY_TIMEZONE`, for example the end of the season, and viewers approved
@@ -326,8 +332,8 @@ Set up on `/admin/config`. The app posts about **watched** teams as the legacy b
 did:
 
 - when a team appears on the board;
-- **live changes** to its score and places while it's actively playing, from 4 hours
-  in (a slider, 0 to 6);
+- **live changes** to its score and places while it's actively playing, from 3 hours
+  in (a slider, 0 to 4; at 4 they'd never post, and the page warns);
 - "less than one hour remaining" and "time is up";
 - once the team is **done** (time up, or play time stopped for 20 minutes),
   **periodic place changes** as other teams finish: at most every 30 minutes
@@ -366,7 +372,7 @@ across seasons.
   least 3¾ hours of play time and idle for 60 minutes, or idle for 4 hours whatever it
   played. Reports are written after the round, so waiting costs nothing and few teams
   are fetched twice. Each team is two requests (its per-image table and 5-minute image
-  history); the Cisco scores and total come from the board feed. **Collect all** (admin) fetches the division's remaining teams now,
+  history); the Cisco scores and total come from the board feed. **Collect all** (admin; it asks first, with the number of teams and the time it takes) fetches the division's remaining teams now,
   finished or not, at the same throttle and pace; teams still playing are fetched
   again when their score changes. A short pause follows each team. Teams finish across the weekend, so it's a trickle. **Teams fetched at
   once** (a slider, default 1; 0 pauses) is the throttle. The page shows how many
@@ -552,7 +558,9 @@ Places are computed on the **full** board before filtering, so a kept team still
 shows its real national, division and state places. Watched teams are always
 kept. Changes take effect at once, without a restart; newly collected teams are
 stored from the next poll. Narrowing the filter keeps existing history but stops
-recording the dropped teams.
+recording the dropped teams, so the page first says how many teams that is and asks to confirm.
+Removing a watched team asks first, and its message has an **Undo**; watching a number that
+isn't on the board says so, in case it's a typo.
 
 The **bulk import** on `/admin/board` takes the old bot's `runs/team` file (one team
 number per line, added to the watchlist) and `runs/lookups` file (`team,school` per

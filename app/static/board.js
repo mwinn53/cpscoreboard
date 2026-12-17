@@ -57,9 +57,82 @@
     });
   }
 
-  document.body.addEventListener("htmx:afterSwap", function (e) {
-    if (e.detail.target && e.detail.target.id === "board") restore();
+  // Keyboard focus survives a refresh: note the focused control before the board is replaced, then
+  // focus the same one (same table, same team) afterwards, without scrolling.
+  var focusKey = null;
+  function focusKeyOf(el) {
+    if (!el || !el.closest || !el.closest("#board")) return null;
+    if (el.matches("button.expand")) return "expand|" + keyOf(el);
+    var link = el.closest("a[href]");
+    if (link && link.closest("table")) {  // a team link or "Full history": by table, address and position
+      var tables = Array.prototype.slice.call(document.querySelectorAll("#board table.board"));
+      var table = link.closest("table"), href = link.getAttribute("href");
+      var same = Array.prototype.slice.call(table.querySelectorAll("a[href]")).filter(function (x) {
+        return x.getAttribute("href") === href; });
+      return "link|" + tables.indexOf(table) + "|" + href + "|" + same.indexOf(link);
+    }
+    return null;
+  }
+  function refocus() {
+    if (!focusKey) return;
+    var parts = focusKey.split("|"), target = null;
+    focusKey = null;
+    if (parts[0] === "expand") {
+      document.querySelectorAll("#board button.expand").forEach(function (b) { if (keyOf(b) === parts[1]) target = b; });
+    } else {
+      var table = document.querySelectorAll("#board table.board")[+parts[1]];
+      if (table) {
+        var same = Array.prototype.slice.call(table.querySelectorAll("a[href]")).filter(function (x) {
+          return x.getAttribute("href") === parts[2]; });
+        target = same[+parts[3]] || same[0] || null;
+      }
+    }
+    if (target) target.focus({ preventScroll: true });
+  }
+  document.body.addEventListener("htmx:beforeSwap", function (e) {
+    if (e.detail.target && e.detail.target.id === "board") focusKey = focusKeyOf(document.activeElement);
   });
+  document.body.addEventListener("htmx:afterSwap", function (e) {
+    if (e.detail.target && e.detail.target.id === "board") { restore(); refocus(); }
+  });
+
+  // "Data as of" keeps counting between refreshes, and a notice appears when refreshes stop arriving,
+  // so an old score never looks live.
+  function ago(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000));
+    if (s < 90) return s + "s ago";
+    if (s < 5400) return Math.floor(s / 60) + "m ago";
+    if (s < 172800) return Math.floor(s / 3600) + "h ago";
+    return Math.floor(s / 86400) + "d ago";
+  }
+  var board = document.getElementById("board"), stale = document.getElementById("board-stale");
+  var refresh = board ? (+board.getAttribute("data-refresh") || 60) * 1000 : 60000;
+  var lastOk = Date.now(), failing = false;
+  function tick() {
+    document.querySelectorAll("#board .ago[data-at]").forEach(function (el) {
+      var at = Date.parse(el.getAttribute("data-at"));
+      if (!isNaN(at)) el.textContent = ago(Date.now() - at);
+    });
+    if (!stale) return;
+    var late = Date.now() - lastOk > 2.5 * refresh + 5000;
+    if (failing || late) {
+      stale.textContent = "⚠ Not updating: the page hasn't reached the server since " +
+        new Date(lastOk).toLocaleTimeString() + ". Reconnecting… (the scores below may be out of date)";
+      stale.hidden = false;
+    } else if (!stale.hidden) {
+      stale.hidden = true;
+      stale.textContent = "";
+    }
+  }
+  document.body.addEventListener("htmx:afterRequest", function (e) {
+    if (!e.detail.target || e.detail.target.id !== "board") return;
+    if (e.detail.successful) { lastOk = Date.now(); failing = false; } else { failing = true; }
+    tick();
+  });
+  document.body.addEventListener("htmx:sendError", function (e) {
+    if (e.detail.target && e.detail.target.id === "board") { failing = true; tick(); }
+  });
+  setInterval(tick, 5000);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", restore);
   else restore();
 })();

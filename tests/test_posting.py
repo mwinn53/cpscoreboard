@@ -234,7 +234,8 @@ def test_configuration_page(site):  # noqa: F811
     s = admin.app.state.poster.settings()
     assert (s.enabled, s.mode, s.kinds, s.change_after_hours, s.place_every_minutes, s.per_hour, s.per_day,
             s.footer) == (True, "dry_run", {"on_board", "time_up"}, 3.0, 45, 5, 15, "#CP")
-    assert 'type="range"' in admin.get("/admin/config").text
+    page = admin.get("/admin/config").text
+    assert 'type="range"' in page and 'id="change_after_warn" class="warn small" hidden' in page
     assert admin.post("/admin/config/x-credentials", data={"x_api_key": "k"}).status_code == 400  # no SECRETS_KEY
     admin.app.state.poster.box = SecretBox(Fernet.generate_key().decode())
     admin.app.state.poster.credentials.box = admin.app.state.poster.box
@@ -247,3 +248,9 @@ def test_configuration_page(site):  # noqa: F811
     admin.post("/admin/config/posting", data={"mode": "dry_run"})  # checkbox unticked
     assert not admin.app.state.poster.settings().enabled
     assert admin.post("/admin/config/test-post", data={"text": "x"}).status_code == 400
+
+
+def test_configuration_warns_when_live_changes_would_never_post(site):  # noqa: F811
+    admin = make_admin(site)
+    admin.post("/admin/config/posting", data={"mode": "dry_run", "change_after_hours": "4"})
+    assert 'id="change_after_warn" class="warn small" >' in admin.get("/admin/config").text  # 4 of 4: never posts

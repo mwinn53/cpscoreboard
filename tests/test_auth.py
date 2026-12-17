@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -468,3 +468,46 @@ def test_viewers_approved_later_get_the_viewer_expiration(store):
     # once the date has passed, new viewers get the lifetime again
     store.set_viewer_expiry((_now() - timedelta(minutes=1)).replace(tzinfo=UTC))
     assert store.viewer_expiry() is None and lifetime(approved("next@example.com")) == year
+
+
+def test_admin_role_can_be_removed_but_never_from_the_last_admin(site):
+    admin = make_admin(site)
+    other = site()
+    register(other, site.mailer, "second@example.com")
+    second = device_id(admin, "second@example.com")
+    page = admin.get("/admin").text
+    assert "Deny second@example.com?" in page
+    r = admin.post(f"/admin/devices/{second}/approve")
+    assert r.headers["location"].startswith("/admin?done=Approved%20second%40example.com%20until%20")
+    assert r.headers["location"].endswith(f"#device-{second}")
+    page = admin.get(r.headers["location"]).text
+    assert "they&#39;ve been emailed" in page and "Make second@example.com an admin?" in page
+    admin.post(f"/admin/devices/{second}/make-admin")
+    page = admin.get("/admin").text
+    assert "Remove admin from second@example.com?" in page
+    assert "Revoke second@example.com\\u0027s access?" in page
+    me = int(re.search(r'id="device-(\d+)">\s*<td>\s*<div class="strong">admin@example\.com', page).group(1))
+    assert f"/admin/devices/{me}/remove-admin" not in page              # not offered for your own device...
+    assert admin.post(f"/admin/devices/{me}/remove-admin").status_code == 400   # ...nor accepted
+    r = admin.post(f"/admin/devices/{second}/remove-admin")
+    assert "is%20no%20longer%20an%20admin" in r.headers["location"]
+    assert other.get("/admin").status_code in (303, 403)
+
+
+def test_the_last_admin_keeps_the_role(store):
+    from app.devices import LastAdmin
+    _, a = store.create_device("a@example.com", "", "")
+    store.make_admin(a.id)
+    with pytest.raises(LastAdmin):
+        store.remove_admin(a.id)
+    assert store.get(a.id).is_admin
+    _, b = store.create_device("b@example.com", "", "")
+    store.make_admin(b.id)
+    assert store.remove_admin(a.id) and not store.get(a.id).is_admin
+    with pytest.raises(LastAdmin):
+        store.remove_admin(b.id)
+    # a viewer again: the viewers' expiration applies
+    end = (_now() + timedelta(days=30)).replace(tzinfo=UTC)
+    store.set_viewer_expiry(end)
+    store.make_admin(a.id)
+    assert store.remove_admin(a.id) and store.get(a.id).expires_at == end

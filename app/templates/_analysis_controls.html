@@ -29,7 +29,12 @@
     the data set being filled to that round.
     {% endcall %}
   </form>
-  <form method="post" action="/analysis/collect-all" class="inline" hx-post="/analysis/collect-all" hx-target="#collection">
+  {% set st = status %}{% set left = (st.played - st.collected) if st and st.played else none %}
+  {% set mins = ((st.eta_seconds / 60) | round(0, 'ceil') | int) if st and st.eta_seconds else none %}
+  <form method="post" action="/analysis/collect-all" class="inline" hx-post="/analysis/collect-all" hx-target="#collection"
+        hx-confirm="{{ 'Collect all ' ~ division ~ ' teams now, including teams still playing?'
+                       ~ (' That is ' ~ left ~ ' team' ~ ('s' if left != 1 else '') ~ ', two requests each' if left else '')
+                       ~ (', about ' ~ mins ~ ' minutes at the current throttle.' if mins else '.') }}">
     <input type="hidden" name="division" value="{{ division }}">
     <button type="submit" class="primary">Collect all {{ division }} teams now</button>
     {% call info("collect-all-help", "About Collect all") %}
