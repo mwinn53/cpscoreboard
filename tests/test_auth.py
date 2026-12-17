@@ -424,7 +424,8 @@ def test_admin_sets_the_viewer_expiration(site, tmp_path):
     assert admin.post("/admin/expiry", data={"until": "soon"}).status_code == 400
     r = admin.post("/admin/expiry", data={"until": "2099-02-28"})
     assert r.status_code == 303 and r.headers["location"] == "/admin?expiry_set=1"
-    assert "Updated 1 device." in admin.get(r.headers["location"]).text
+    page = admin.get(r.headers["location"]).text
+    assert "Updated 1 device." in page and 'value="2099-02-28"' in page and "Viewers' access now ends" in page
 
     store = SnapshotStore(f"sqlite:///{(tmp_path / 'db.sqlite').as_posix()}")
     ds = DeviceStore(store)
@@ -434,3 +435,36 @@ def test_admin_sets_the_viewer_expiration(site, tmp_path):
     assert by_email["viewer@example.com"].expires_at.replace(microsecond=0) == datetime(2099, 3, 1, 4, 59, 59, tzinfo=UTC)
     for untouched in ("coach@example.com", "admin@example.com", "waiting@example.com"):
         assert by_email[untouched].expires_at.year < 2099
+
+
+def test_viewers_approved_later_get_the_viewer_expiration(store):
+    from datetime import UTC
+
+    def approved(email):
+        _, d = store.create_device(email, "", "")
+        store.approve(d.id)
+        return d.id
+
+    def lifetime(device_id):
+        d = store.get(device_id)
+        return d.expires_at - d.approved_at
+
+    year = timedelta(days=365)
+    assert store.viewer_expiry() is None and lifetime(approved("early@example.com")) == year
+    end = (_now() + timedelta(days=60)).replace(tzinfo=UTC)
+    store.set_viewer_expiry(end)
+    assert store.viewer_expiry() == end
+    viewer = approved("late@example.com")
+    assert store.get(viewer).expires_at == end
+    # the date is only for viewers: the expiry follows the role, both ways
+    store.set_coach("late@example.com", True)
+    assert lifetime(viewer) == year and lifetime(approved("late@example.com")) == year
+    store.set_coach("late@example.com", False)
+    assert store.get(viewer).expires_at == end
+    store.make_admin(viewer)
+    store.set_coach("late@example.com", False)
+    assert lifetime(viewer) == year
+    assert store.approve(9999) is False
+    # once the date has passed, new viewers get the lifetime again
+    store.set_viewer_expiry((_now() - timedelta(minutes=1)).replace(tzinfo=UTC))
+    assert store.viewer_expiry() is None and lifetime(approved("next@example.com")) == year
