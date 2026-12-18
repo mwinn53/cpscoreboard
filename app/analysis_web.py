@@ -257,7 +257,7 @@ async def report_page(request: Request, round_id: int, top: int = 25, state: str
         status = st if st and st.round_id == info.id else None
     top = top if top in TOP_CHOICES else 25
     others = [r for r in await asyncio.to_thread(store.rounds, info.division) if r.id != info.id]
-    ai = await asyncio.to_thread(_ai_view, request, info, report, narrative)
+    ai = await asyncio.to_thread(_ai_view, request, info, report, narrative, me)
     return _page(request, "analysis_round.html", me=me, info=info, report=report, charts=charts, context=context,
                  ai=ai, narrative=ai["narrative"] if ai else None,
                  round_choices=ROUND_CHOICES,
@@ -268,7 +268,7 @@ async def report_page(request: Request, round_id: int, top: int = 25, state: str
                  states=sorted({t.location for t in report.teams if t.location}))
 
 
-def _ai_view(request: Request, info, report, choice: str) -> dict | None:
+def _ai_view(request: Request, info, report, choice: str, me: Device) -> dict | None:
     """The AI-written narrative's state on a report (#64): whether there is one, which is shown, who can write it."""
     from .analysis_ai import merged
     ai = getattr(request.app.state, "ai", None)
@@ -276,11 +276,15 @@ def _ai_view(request: Request, info, report, choice: str) -> dict | None:
         return None
     settings = ai.settings
     gen = ai.latest(info.id, info.revision, report.state)
-    if gen is None and not settings.enabled:
+    # Admins are told what's missing; coaches see nothing until it's ready.
+    missing = [] if ai.ready() else (["switch on \"Coaches can write narratives with AI\""] if not settings.enabled else []) + \
+        (["save an Anthropic API key"] if not ai.key.saved else [])
+    if gen is None and not settings.enabled and not me.is_admin:
         return None
     show = gen is not None and (choice == "ai" or (choice != "template" and settings.default_ai))
     return {"gen": gen, "show": show, "narrative": merged(report.narrative, gen) if show else None,
-            "can_write": ai.ready(), "running": info.id in ai.running, "error": ai.last_error(info.id)}
+            "can_write": ai.ready(), "running": info.id in ai.running, "error": ai.last_error(info.id),
+            "missing": missing if me.is_admin else []}
 
 
 def _choices(request: Request, division: str):

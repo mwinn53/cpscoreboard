@@ -459,8 +459,7 @@ h2:hover > .anchor, h3:hover > .anchor, .anchor:focus-visible { opacity: 1; }
 .part-break { display: flex; align-items: center; gap: 12px; margin: 36px 0 8px; color: var(--muted); font-size: 12px;
   font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .part-break::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
-.report-body .narrative, .report-body .findings, .report-body .chart-note, .report-body > p { max-width: 75ch; }
-details.how { margin: -4px 0 12px; max-width: 75ch; }
+details.how { margin: -4px 0 12px; }
 details.how > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
 details.how > p { margin: 6px 0 0; color: var(--muted); }
 /* Full-width charts are drawn no wider than 900 px, so their text stays near its intended size. */
@@ -475,6 +474,9 @@ details.how > p { margin: 6px 0 0; color: var(--muted); }
 @media print { .report-layout { display: block; } details.how > summary { display: none; } }
 
 /* AI-written narrative (#64): which narrative is shown, and the button to write one */
-.ai-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 12px 0 0; max-width: 75ch; }
+.ai-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 12px 0 0; }
 .ai-bar a[aria-current="true"] { font-weight: 600; color: var(--text); text-decoration: none; }
 .ai-bar p { flex-basis: 100%; margin: 0; }
+/* "What it takes to advance": made the Semifinals cutoff (green) or not (red) */
+.board td.made { background: color-mix(in srgb, var(--up) 18%, transparent); color: var(--up); font-weight: 600; }
+.board td.missed { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); font-weight: 600; }
