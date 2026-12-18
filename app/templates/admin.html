@@ -12,7 +12,7 @@
   {% set ua_changed = d.first_ua != d.last_ua %}
   <tr id="device-{{ d.id }}">
     <td>
-      <div class="strong">{{ d.email }}{% if d.is_admin %} <span class="badge">admin</span>{% endif %}{% if d.is_coach %} <span class="badge">coach</span>{% endif %}{% if d.id == me.id %} <span class="badge">you</span>{% endif %}</div>
+      <div class="strong who-line">{{ d.email }}{% if d.is_admin %} <span class="badge">admin</span>{% endif %}{% if d.is_coach %} <span class="badge">coach</span>{% endif %}{% if d.id == me.id %} <span class="badge">you</span>{% endif %}</div>
       <form method="post" action="/admin/devices/{{ d.id }}/label" class="inline label-form">
         <input name="label" value="{{ d.label }}" placeholder="Add a label" aria-label="Label for {{ d.email }}" maxlength="100">
         <button type="submit" class="link">Save</button>
@@ -25,7 +25,7 @@
       {% if d.first_ip != d.last_ip %}<div class="muted small">first: <span class="mono">{{ d.first_ip }}</span>{% set there = locate(d.first_ip) %}{% if there %} · {{ there }}{% endif %}</div>{% endif %}</td>
     <td title="{{ d.created_at | date }}">{{ d.created_at | ago }}</td>
     <td title="{{ d.last_seen | date }}">{{ d.last_seen | ago }}</td>
-    <td>{% if d.status == 'approved' %}{{ d.expires_at | date }}{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="expires">{% if d.status == 'approved' %}{% set e = (d.expires_at | date).split(' ') %}{{ e[:3] | join(' ') }}<br><span class="muted small">{{ e[3:] | join(' ') }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
     <td class="actions">
       {% for action, text, style in actions %}
         {% if not (d.id == me.id and action in ('revoke', 'delete', 'remove-admin')) and not (action == 'make-admin' and d.is_admin)

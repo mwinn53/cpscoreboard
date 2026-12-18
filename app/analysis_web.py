@@ -276,15 +276,12 @@ def _ai_view(request: Request, info, report, choice: str, me: Device) -> dict | 
         return None
     settings = ai.settings
     gen = ai.latest(info.id, info.revision, report.state)
-    # Admins are told what's missing; coaches see nothing until it's ready.
-    missing = [] if ai.ready() else (["switch on \"Coaches can write narratives with AI\""] if not settings.enabled else []) + \
-        (["save an Anthropic API key"] if not ai.key.saved else [])
+    # Admins can write whenever a key is saved; coaches once it's switched on for them. Otherwise no button, no hint.
     if gen is None and not settings.enabled and not me.is_admin:
         return None
     show = gen is not None and (choice == "ai" or (choice != "template" and settings.default_ai))
     return {"gen": gen, "show": show, "narrative": merged(report.narrative, gen) if show else None,
-            "can_write": ai.ready(), "running": info.id in ai.running, "error": ai.last_error(info.id),
-            "missing": missing if me.is_admin else []}
+            "can_write": ai.ready(me.is_admin), "running": info.id in ai.running, "error": ai.last_error(info.id)}
 
 
 def _choices(request: Request, division: str):
@@ -475,7 +472,7 @@ async def report_ai(request: Request, round_id: int, me: Device = Depends(requir
     path = f"/analysis/reports/{round_id}"
     if round_id in ai.running:
         return _done(path, "Claude is already writing this narrative; reload in a minute.")
-    if why := await asyncio.to_thread(ai.over_cap):
+    if why := await asyncio.to_thread(ai.over_cap, me.is_admin):
         return _done(path, why)
     ai.running.add(round_id)
 

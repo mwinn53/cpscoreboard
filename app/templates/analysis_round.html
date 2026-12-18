@@ -85,8 +85,6 @@
   {% elif ai.can_write %}<form method="post" action="/analysis/reports/{{ info.id }}/ai" class="inline no-print"
       onsubmit="return confirm('Have Claude write this narrative? It takes a minute or two and is billed to the saved Anthropic key.')">
     <button type="submit">{{ 'Rewrite with AI' if ai.gen else 'Write with AI' }}</button></form>{% endif %}
-  {% if ai.missing %}<span class="muted small no-print">To write this narrative with AI,
-    <a href="/admin/config#ai">{{ ai.missing | join(' and ') }} on Configuration</a>.</span>{% endif %}
   {% if ai.error %}<span class="error small no-print">Last try {{ ai.error.created_at | local }}: {{ ai.error.detail }}</span>{% endif %}
   {% if ai.show %}<p class="muted small">Written by Claude ({{ ai.gen.model }}) from this report's numbers,
     {{ ai.gen.created_at | local }}. Every number was checked against the data{% if ai.gen.status == 'partial' %}; sections

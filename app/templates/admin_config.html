@@ -184,7 +184,7 @@
 <h2 id="ai">AI-written report narratives
   {% call info("ai-help", "About AI-written narratives") %}
   Claude ({{ ai_model }}) can write a round report's narrative from the same numbers the template narrative uses,
-  connecting findings across sections. A coach presses <strong>Write with AI</strong> on a report; it takes a minute or
+  connecting findings across sections. An admin (or a coach, once that's switched on) presses <strong>Write with AI</strong> on a report; it takes a minute or
   two, and is kept for that data set's revision (a new revision needs a new one). Every number in Claude's text is
   checked against the report's numbers: a section with a number that isn't there keeps the template's text. The
   template narrative stays the default until you change it below; a report can always switch between the two.
@@ -197,7 +197,8 @@
   {%- if ai_average is not none %} · about ${{ '%.3f' % ai_average }} per narrative so far{% endif %}.
   {% if ai_key_saved %}An API key is saved.{% else %}No API key saved yet.{% endif %}</p>
 <form method="post" action="/admin/config/ai" class="stack compact">
-  <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if ai_settings.enabled }}> Coaches can write narratives with AI</label>
+  <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if ai_settings.enabled }}> Coaches can write narratives with AI too</label>
+  <p class="muted small">Admins can write them whenever a key is saved.</p>
   <label for="monthly_cap">Monthly spending cap (US dollars)</label>
   <input id="monthly_cap" name="monthly_cap" type="number" min="0" max="500" step="0.5" value="{{ '%g' % ai_settings.monthly_cap }}">
   <label for="ai_effort">Effort (more thinking costs more)</label>

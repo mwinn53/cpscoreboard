@@ -486,7 +486,7 @@ def test_admin_role_can_be_removed_but_never_from_the_last_admin(site):
     page = admin.get("/admin").text
     assert "Remove admin from second@example.com?" in page
     assert "Revoke second@example.com\\u0027s access?" in page
-    me = int(re.search(r'id="device-(\d+)">\s*<td>\s*<div class="strong">admin@example\.com', page).group(1))
+    me = int(re.search(r'id="device-(\d+)">\s*<td>\s*<div class="strong who-line">admin@example\.com', page).group(1))
     assert f"/admin/devices/{me}/remove-admin" not in page              # not offered for your own device...
     assert admin.post(f"/admin/devices/{me}/remove-admin").status_code == 400   # ...nor accepted
     r = admin.post(f"/admin/devices/{second}/remove-admin")
