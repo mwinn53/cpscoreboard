@@ -1,19 +1,9 @@
-// Round report navigation (#115): mark the section in view in the contents, give each section heading a link to
-// share, close the "Jump to" menu after a pick, and open "How we know" for printing.
+// Round report navigation (#115): mark the section in view in the contents, close the "Jump to" menu after a pick, and open "How we know" for printing.
 (function () {
   var body = document.querySelector(".report-body");
   if (!body) return;
   var heads = Array.prototype.filter.call(body.querySelectorAll("h2[id], h3[id='pace']"), function (h) {
     return document.querySelector('.toc a[href="#' + h.id + '"]');
-  });
-
-  heads.forEach(function (h) {
-    var a = document.createElement("a");
-    a.className = "anchor no-print";
-    a.href = "#" + h.id;
-    a.setAttribute("aria-label", "Link to this section");
-    a.textContent = "#";
-    h.appendChild(a);
   });
 
   function mark(id) {

@@ -454,8 +454,6 @@ main:focus { outline: none; }
 }
 .report-body h2[id], .report-body h3[id] { scroll-margin-top: 56px; }
 @media (min-width: 1200px) { .report-body h2[id], .report-body h3[id] { scroll-margin-top: 12px; } }
-.anchor { margin-left: 6px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
-h2:hover > .anchor, h3:hover > .anchor, .anchor:focus-visible { opacity: 1; }
 .part-break { display: flex; align-items: center; gap: 12px; margin: 36px 0 8px; color: var(--muted); font-size: 12px;
   font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .part-break::after { content: ""; flex: 1; border-top: 1px solid var(--border); }

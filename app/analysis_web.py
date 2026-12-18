@@ -276,14 +276,12 @@ def _ai_view(request: Request, info, report, choice: str, me: Device) -> dict | 
         return None
     settings = ai.settings
     gen = ai.latest(info.id, info.revision, report.state)
-    # Admins can write whenever a key is saved, and are told if it isn't; coaches see nothing until it's on for them.
-    missing = [] if ai.key.saved else ["save an Anthropic API key"]
+    # Admins can write whenever a key is saved; coaches once it's switched on for them. Otherwise no button, no hint.
     if gen is None and not settings.enabled and not me.is_admin:
         return None
     show = gen is not None and (choice == "ai" or (choice != "template" and settings.default_ai))
     return {"gen": gen, "show": show, "narrative": merged(report.narrative, gen) if show else None,
-            "can_write": ai.ready(me.is_admin), "running": info.id in ai.running, "error": ai.last_error(info.id),
-            "missing": missing if me.is_admin else []}
+            "can_write": ai.ready(me.is_admin), "running": info.id in ai.running, "error": ai.last_error(info.id)}
 
 
 def _choices(request: Request, division: str):

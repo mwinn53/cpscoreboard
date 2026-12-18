@@ -418,7 +418,7 @@ across seasons.
   district (district schools plus ours) and our teams (the watchlist).
 - **AI-written narratives** (`app/analysis_ai.py`, off by default): with an Anthropic API
   key saved on /admin/config (encrypted with `SECRETS_KEY`), an admin can press **Write
-  with AI** on a report (without a key, the report says so); coaches can too once
+  with AI** on a report (without a key there's no button); coaches can too once
   **Coaches can write narratives with AI too** is on. Claude (`claude-opus-5-5`, adaptive thinking,
   effort set on /admin/config) gets the report's numbers, the template narrative as a
   factual baseline and the coaches' notes as context only, and answers in a fixed JSON
@@ -435,7 +435,7 @@ across seasons.
   act on) and **The field** (only significant results), then sections that each pair a
   narrative with charts. Our teams' sections come first; a divider marks where the
   field's start. A contents list (a sticky side column on wide screens, a **Jump to**
-  menu on narrow ones) marks the section in view, each heading has a # link to share,
+  menu on narrow ones) marks the section in view (its links are the ones to share),
   and **Add notes** at the top jumps to the coaches' notes. The narrative is written from
   the numbers, using the R report's hand-written paragraphs as templates, so a
   statement only appears when the data supports it. Each paragraph leads with the
