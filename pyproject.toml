@@ -23,6 +23,7 @@ dependencies = [
     "maxminddb>=2.5",           # reads the offline IP geolocation database (app/geo.py)
     "numpy>=2.0",               # the Analysis tab's statistics (app/analysis_stats.py)
     "scipy>=1.14",              # rank tests, exact p-values, BCa bootstrap intervals
+    "anthropic>=2.22",          # AI-written report narratives (app/analysis_ai.py)
 ]
 
 [project.optional-dependencies]
