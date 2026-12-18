@@ -57,7 +57,7 @@ def test_the_report_page_for_another_state_and_a_zoomed_chart(site):  # noqa: F8
     assert f'data-report="{info.id}" data-state="GA"' in page and 'id="team-list"' in page
     assert '<tr data-team="19-0001">' in page and "Read for GA:" not in page
     tx = admin.get(f"/analysis/reports/{info.id}?state=tx").text
-    assert 'data-state="TX"' in tx and "Read for TX:" in tx and "<h2>TX teams</h2>" in tx
+    assert 'data-state="TX"' in tx and "Read for TX:" in tx and '<h2 id="state-teams">TX teams</h2>' in tx
     assert 'data-state="GA"' in admin.get(f"/analysis/reports/{info.id}?state=ZZ").text   # no teams there
     z = admin.get(f"/analysis/reports/{info.id}/charts/progress?lo=60&hi=180")
     assert z.status_code == 200 and z.text.startswith('<div class="chart-wrap"') and "data-zoomed" in z.text

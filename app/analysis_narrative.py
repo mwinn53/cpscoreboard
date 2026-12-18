@@ -14,6 +14,8 @@ middle half).
 
 from __future__ import annotations
 
+import re
+
 from collections.abc import Sequence
 
 from .analysis import describe
@@ -117,6 +119,34 @@ def position(value: float, d) -> str:
     return "in the middle half"
 
 
+# --- finding first, test details in "How we know" (#115) ---
+
+_STAT = re.compile(r"95% CI [^,;:)]*|(?:Holm-adjusted )?p [=<] \d[\d.]*|(?:Kendall's )?[ρτ] = [−-]?\d[\d.]*"
+                   r"|Mann–Whitney|Fisher's exact test|Wilcoxon signed-rank|Kruskal–Wallis")
+_PAREN = re.compile(r"\s*\(([^()]*)\)")
+_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"“])")
+
+
+def _strip_stats(m: re.Match) -> str:
+    inner = m.group(1)
+    if not _STAT.search(inner):
+        return m.group(0)
+    rest = _STAT.sub("", inner)
+    rest = re.sub(r"(\s*[,;:])+(\s*[,;:])", r"\2", rest)   # separators left next to each other
+    rest = re.sub(r"^[\s,;:]+|[\s,;:]+$", "", rest)
+    return f" ({rest})" if rest else ""
+
+
+def plain(text: str) -> str:
+    """The text without its test details: parenthesized intervals, p-values, coefficients and test names."""
+    return _PAREN.sub(_strip_stats, text)
+
+
+def how_we_know(text: str) -> list[str]:
+    """The sentences that carried test details, in full, for a closed "How we know" box under the paragraph."""
+    return [s for s in _SENTENCE.split(text) if any(_STAT.search(m) for m in _PAREN.findall(s))]
+
+
 # --- a round ---
 
 def round_narrative(r) -> dict[str, list[str]]:
@@ -127,7 +157,9 @@ def round_narrative(r) -> dict[str, list[str]]:
         "advance_teams": _advance_teams(r),
         "reach": _reach(r), "relative": _relative(r), "penalties": _penalties(r),
     }
-    sections["summary"] = _summary(r)
+    ours, field = _summary(r)
+    sections["summary_ours"], sections["summary_field"] = ours, field
+    sections["summary"] = ours + field
     return sections
 
 
@@ -783,58 +815,59 @@ def _pace_summary(r) -> str | None:
     return f"Most ground lost to the top quarter: hour {h} ({listing(who)})."
 
 
-def _summary(r) -> list[str]:
-    """The report's "In brief": the conclusions, as the R report's closing bullets."""
-    out = []
+BRIEF_MAX = 5  # bullets per group in "In brief"
+
+
+def _summary(r) -> tuple[list[str], list[str]]:
+    """The report's "In brief", as the R report's closing bullets: what our teams can act on, then the field.
+    At most BRIEF_MAX each, most useful first; results that aren't significant are left to their sections."""
+    ours, field = [], []
     if r.ems:
         best = max(r.ems, key=lambda res: res.percentile)
         place = (f", {ordinal(best.team.place_state_division)} in {r.state}"
                  if best.team.place_state_division else "")
-        out.append(f"Best result: {best.label}{place}, outscoring {share(best.percentile)} of the division.")
-    t = r.tests.get("state")
-    if t and t.mw and t.median_a != t.median_b:
-        out.append(f"{r.state} scored {'higher' if t.median_a > t.median_b else 'lower'} than the rest of the division "
-                   f"(median {num(t.median_a)} vs {num(t.median_b)}): "
-                   + (f"a statistically significant difference ({p_text(t.mw.p)})." if t.mw.significant
-                      else f"not a statistically significant difference ({p_text(t.mw.p)})."))
+        ours.append(f"Best result: {best.label}{place}, outscoring {share(best.percentile)} of the division.")
+    if line := _advance_summary(r):
+        ours.append(line)
+    c = r.focus.cheapest if r.focus else None
+    if c and c[1]:
+        ours.append(f"Most points within reach: {c[0]}, where our teams found a median {_items(c[1])} fewer than the "
+                    f"field's top quarter (≈ {approx(c[2])} points).")
+    pen = [x for x in (r.focus.penalties if r.focus else []) if x.higher and x.p is not None and x.p < 0.05]
+    if pen:
+        ours.append(f"Watch the penalties on {listing([x.image for x in pen])}: our teams took them more often than "
+                    "the field.")
     gaps = _image_gaps(r)
     if gaps:
         strong = [g[0] for g in gaps if g[1] > 0.05]
         weak = [g[0] for g in gaps if g[1] < -0.05]
-        if strong:
-            out.append(f"Our teams were most competitive on {listing(strong)}.")
         if weak:
-            out.append(f"Room to grow: {listing(weak)}, where our median completion trailed the field.")
-    c = r.focus.cheapest if r.focus else None
-    if c and c[1]:
-        out.append(f"Most points within reach: {c[0]}, where our teams found a median {_items(c[1])} fewer than the "
-                   f"field's top quarter (≈ {approx(c[2])} points).")
-    pen = [x for x in (r.focus.penalties if r.focus else []) if x.higher and x.p is not None and x.p < 0.05]
-    if pen:
-        out.append(f"Watch the penalties on {listing([x.image for x in pen])}: our teams took them more often than "
-                   "the field.")
-    for line in (_drivers_summary(r), _pace_summary(r), _order_summary(r)):
+            ours.append(f"Room to grow: {listing(weak)}, where our median completion trailed the field.")
+        if strong:
+            ours.append(f"Our teams were most competitive on {listing(strong)}.")
+    if line := _pace_summary(r):
+        ours.append(line)
+
+    t = r.tests.get("state")
+    if t and t.mw and t.median_a != t.median_b and t.mw.significant:
+        field.append(f"{r.state} scored {'higher' if t.median_a > t.median_b else 'lower'} than the rest of the "
+                     f"division (median {num(t.median_a)} vs {num(t.median_b)}), a statistically significant "
+                     f"difference.")
+    for line in (_drivers_summary(r), _order_summary(r)):
         if line:
-            out.append(line)
-    if line := _advance_summary(r):
-        out.append(line)
+            field.append(line)
     a = r.attempts
     if a and a.fewer and a.fewer_places and a.most > 1:
-        out.append(f"Teams that skipped an image weren't competitive (the best of them placed "
-                   f"{ordinal(a.fewer_places[0])}); attempting every image doesn't guarantee a high place, but it's "
-                   "the price of entry.")
-    if r.time and r.time.test is not None and (not r.time.test.significant or abs(r.time.r) < 0.1):
-        out.append(f"Finishing early brought no clear advantage; going past {r.limit // 60} hours costs points.")
-    elif r.time and r.time.test is not None and r.time.r > 0:
-        out.append(f"Teams that used more of their {r.limit // 60} hours scored higher (ρ = {corr(r.time.r)}, "
-                   f"{p_text(r.time.test.p)}): finishing early leaves points on the table.")
-    if r.density and r.density.test is not None and not r.density.test.significant:
-        out.append(f"The number of teams in a state had no significant relation to its scores "
-                   f"(ρ = {corr(r.density.r)}, {p_text(r.density.test.p)}).")
+        field.append(f"Teams that skipped an image weren't competitive (the best of them placed "
+                     f"{ordinal(a.fewer_places[0])}); attempting every image doesn't guarantee a high place, but "
+                     "it's the price of entry.")
+    if r.time and r.time.test is not None and r.time.test.significant and r.time.r >= 0.1:
+        field.append(f"Teams that used more of their {r.limit // 60} hours scored higher: finishing early leaves "
+                     "points on the table.")
     if r.has_challenge and r.challenge.n:
-        out.append(f"Cisco: median {num(r.challenge.median)} of a best {num(r.challenge.max)}, so "
-                   "there's room to gain on it.")
-    return out
+        field.append(f"Cisco: median {num(r.challenge.median)} of a best {num(r.challenge.max)}, so "
+                     "there's room to gain on it.")
+    return ours[:BRIEF_MAX], field[:BRIEF_MAX]
 
 
 # --- context and comparisons ---

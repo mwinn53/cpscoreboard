@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% from "_info.html" import info as tip %}
 {% block title %}{{ info.title }} · Analysis · {{ site_title }}{% endblock %}
-{% macro para(lines) %}{% if lines %}<p class="narrative">{{ lines | join(' ') }}</p>{% endif %}{% endmacro %}
+{# A paragraph leads with the finding; the sentences that carry test details are repeated in full, closed, below it. #}
+{% macro para(lines) %}{% if lines %}{% set text = lines | join(' ') %}<p class="narrative">{{ text | plain }}</p>
+{%- set how = text | how_we_know %}{% if how %}
+<details class="how"><summary>How we know</summary><p class="narrative small">{{ how | join(' ') }}</p></details>{% endif %}{% endif %}{% endmacro %}
 {% macro card(title, chart, extra='', cls='') %}{% if chart %}
 <section class="chart-card {{ cls }}"><h3>{{ title }}</h3>{{ extra | safe }}{{ chart | safe }}</section>{% endif %}{% endmacro %}
 {% block content %}
@@ -48,16 +51,39 @@
     <button type="button" id="team-clear" class="link">Clear</button>
     <span id="team-status" class="muted small" role="status"></span>
   </span>
+  <a href="#notes" class="no-print">{{ "Coaches' notes" if info.notes else "Add notes" }}</a>
   <datalist id="team-list">{% for t in r.teams %}<option value="{{ t.team_number }}" label="{{ t.location }} · {{ t.score | num }}"></option>{% endfor %}</datalist>
 </div>
 {% if r.state != home_state %}<p class="notice">Read for {{ r.state }}: the state comparisons, the state tables and the
   blue highlights are {{ r.state }}'s; our teams stay orange. <a href="?{{ 'top=%d' % top if top != 25 }}">Back to {{ home_state }}</a></p>{% endif %}
 
-<h2>In brief</h2>
-<ul class="findings">{% for f in n.summary %}<li>{{ f }}</li>{% endfor %}</ul>
+
+{# Contents (#115): a sticky side column on wide screens, a "Jump to" menu on narrow ones; report_nav.js marks the
+   section in view. Each entry: (id, text, shown). #}
+{% set contents = [
+  ('Our teams', [('brief', 'In brief', true), ('ours', 'Our teams', true), ('focus', 'Where the points went', r.focus and r.ems),
+                 ('advance', 'What it takes to advance', r.advance), ('progress', 'In-round progress', true),
+                 ('pace', 'Pace', r.progress and r.pace)]),
+  ('The field', [('compare', 'Comparisons', true), ('scores', 'Scores', true), ('time', 'Score and play time', true),
+                 ('states', 'Teams per state', n.density), ('images', 'Images', true), ('drivers', 'What separated teams', r.drivers),
+                 ('cisco', 'Cisco', n.challenge), ('order', 'Image order', r.progress and r.order), ('top', 'Top teams', true),
+                 ('state-teams', r.state ~ ' teams', true)]),
+  ('', [('notes', "Coaches' notes", true)])] %}
+{% macro toc_list() %}{% for part, items in contents %}
+  {% if part %}<p class="toc-part">{{ part }}</p>{% endif %}
+  <ul>{% for id, text, shown in items if shown %}<li><a href="#{{ id }}">{{ text }}</a></li>{% endfor %}</ul>{% endfor %}{% endmacro %}
+<div class="report-layout">
+<nav class="toc toc-side no-print" aria-label="Report contents">{{ toc_list() }}</nav>
+<div class="report-body">
+<details class="toc toc-jump no-print"><summary>Jump to</summary><nav aria-label="Report contents (menu)">{{ toc_list() }}</nav></details>
+<h2 id="brief">In brief</h2>
+{% if n.summary_ours %}<h3>Our teams</h3>
+<ul class="findings">{% for f in n.summary_ours %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+{% if n.summary_field %}<h3>The field</h3>
+<ul class="findings">{% for f in n.summary_field %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
 {{ para(n.overview + context) }}
 
-<h2>Our teams</h2>
+<h2 id="ours">Our teams</h2>
 {% if not r.ems %}
 <p class="empty">None of our teams are in this data set.</p>
 {% else %}
@@ -81,186 +107,6 @@
 </table>
 </div>
 <p class="muted small">Per image: items found · completion (found ÷ the image's items) · score.</p>
-{% endif %}
-
-{% set ch = cmp.choices %}
-<h2 id="compare">Comparisons
-  {% call tip("compare-help", "About the comparisons") %}
-  Choose teams to follow (rivals, last year's state finalists), another state and how many of the top teams
-  nationally to set beside {{ r.state }}. The choices are saved for the division, for every coach: each
-  {{ info.division }} report and the season pages use them. Teams we follow get a ring in every chart and a ★ in
-  every table. "Against {{ r.state }}" is the chance a random team from the group outscored a random {{ r.state }}
-  team, with the Mann–Whitney p-value.
-  {% endcall %}
-</h2>
-{% if cmp.followed %}
-<h3>Teams we follow</h3>
-<div class="table-wrap">
-<table class="board">
-  <thead><tr><th>Team</th><th>State</th><th class="num">State place</th><th class="num">National</th>
-    <th class="num">Outscored</th><th class="num">Score</th><th class="num">Play time</th><th class="num">Images</th></tr></thead>
-  <tbody>{% for f in cmp.followed %}{% set t = f.team %}
-  <tr data-team="{{ t.team_number }}"><td>{{ t.team_number }}{% if t.name %} <span class="muted">{{ t.name }}</span>{% endif %}</td>
-    <td>{{ t.location }}</td><td class="num">{{ f.state_place or '' }}</td><td class="num">{{ t.place_division or '' }}</td>
-    <td class="num">{{ '%.0f' % f.percentile }}%</td><td class="num strong">{{ t.score | num }}</td>
-    <td class="num mono">{{ t.play_time | hms }}</td><td class="num">{{ r.images_attempted(t) }}</td></tr>{% endfor %}</tbody>
-</table>
-</div>
-{% endif %}
-{% if cmp.missing %}<p class="muted small">Not in this data set: {{ cmp.missing | join(', ') }}.</p>{% endif %}
-{% if ch.state and not cmp.other_state %}<p class="muted small">{% if ch.state == r.state %}{{ ch.state }} is the state
-  this report is read for.{% else %}No {{ ch.state }} teams in this data set.{% endif %}</p>{% endif %}
-<div class="charts">
-  {{ card('Comparison groups', charts.compare, '<p class="chart-note">Boxes are the middle half of each group, the line is the median. ' ~ r.state ~ ' is highlighted; teams we follow have a ring.</p>' ~ legend ~ (follow_legend if cmp.followed else ''), 'wide') }}
-</div>
-<div class="table-wrap">
-<table class="board">
-  <thead><tr><th>Group</th><th class="num">Teams</th><th class="num">Median</th><th class="num">Middle half</th>
-    <th class="num">Best</th><th class="num" title="The chance a random team from the group outscored a random {{ r.state }} team">Against {{ r.state }}</th>
-    <th class="num">p</th></tr></thead>
-  <tbody>{% for g in cmp.groups %}{% set d = g.score %}
-  <tr{% if g.key == 'state' %} class="watched"{% endif %}><td>{{ g.label }}</td><td class="num">{{ d.n }}</td><td class="num">{{ d.median | num }}</td>
-    <td class="num">{% if d.n > 1 %}{{ d.q1 | num }}–{{ d.q3 | num }}{% endif %}</td><td class="num">{{ d.max | num }}</td>
-    {% if g.test and g.test.mw %}<td class="num">{{ '%.0f%%' % (100 * g.test.mw.prob_sup) }}</td><td class="num">{{ g.test.mw.p | ptext }}</td>
-    {% else %}<td class="num muted">–</td><td class="num muted">–</td>{% endif %}</tr>{% endfor %}</tbody>
-</table>
-</div>
-{% set back = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
-{% with division = info.division %}{% include "_analysis_choices.html" %}{% endwith %}
-
-<h2>Scores
-  {% call tip("tests-help", "How the tests work") %}
-  Scores are lopsided, with ties and outliers, so the comparisons use ranks rather than averages. <strong>"A random
-  GA team outscored a random team from elsewhere 58% of the time"</strong> is the effect size: 50% would mean no
-  difference. The <strong>95% CI</strong> (confidence interval) is the range the true value plausibly lies in, from
-  resampling the teams (bootstrap). The <strong>p-value</strong> (Mann–Whitney test) is how often chance alone would
-  produce a difference this large; below 0.05 counts as statistically significant. Our own 3–4 teams are too few to
-  test within one round; the season pages test them across rounds (each team-round counted once, so treat those
-  results as a guide). Correlations are rank correlations (ρ) with their
-  p-values.
-  {% endcall %}
-</h2>
-{{ para(n.scores) }}
-<div class="charts">
-  {{ card('Score by state, highest median first', charts.state_boxes,
-          '<p class="chart-note">Boxes are the middle half of each state\'s teams, the line is the median and the whiskers reach 1.5× the box. ' ~ r.state ~ ' is highlighted; the dashed line is the national median. Faded boxes are states with fewer than 5 teams, whose medians are unreliable.</p>', 'wide') }}
-  {{ card('Where teams landed', charts.strips, legend, 'wide') }}
-</div>
-<details class="table-view"><summary>Scores by group (table)</summary>
-<div class="table-wrap">
-<table class="board">
-  <thead><tr><th>Group</th><th class="num">Teams</th><th class="num">Median</th><th class="num" title="95% bootstrap confidence interval of the median">95% CI</th>
-    <th class="num">Middle half</th><th class="num">Mean</th><th class="num">Best</th></tr></thead>
-  <tbody>
-  {% for key, label in [('national', 'Nationally'), ('state', r.state), ('district', 'District (incl. ours)'), ('ems', 'Our teams')] %}
-  {% set d = r.score[key] %}
-  <tr><td>{{ label }}</td><td class="num">{{ d.n }}</td><td class="num">{{ d.median | num }}</td>
-    <td class="num">{% set ci = r.median_ci.get(key) %}{% if ci %}{{ ci[0] | num }}–{{ ci[1] | num }}{% endif %}</td>
-    <td class="num">{% if d.n > 1 %}{{ d.q1 | num }}–{{ d.q3 | num }}{% endif %}</td>
-    <td class="num">{{ d.mean | num }}</td><td class="num">{{ d.max | num }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-{% if r.density %}
-<div class="table-wrap">
-<table class="board">
-  <thead><tr><th>State</th><th class="num">Teams</th><th class="num">Median</th><th class="num">Middle half</th><th class="num">Best</th></tr></thead>
-  <tbody>{% for s in r.density.states %}<tr class="{{ 'watched' if s.state == r.state }}"><td>{{ s.state }}</td><td class="num">{{ s.n }}</td>
-    <td class="num">{{ s.score.median | num }}</td><td class="num">{% if s.n > 1 %}{{ s.score.q1 | num }}–{{ s.score.q3 | num }}{% endif %}</td>
-    <td class="num">{{ s.score.max | num }}</td></tr>{% endfor %}</tbody>
-</table>
-</div>
-{% endif %}
-</details>
-
-<h2>Score and play time</h2>
-{{ para(n.time) }}
-<div class="charts pair">
-  {{ card('Score distribution', charts.score_hist, bar_legend) }}
-  {{ card('Play time distribution', charts.time_hist) }}
-  {{ card('Score against play time', charts.heatmap, '<p class="chart-note">Darker cells hold more teams (15 minutes × a score band); our teams are the orange dots.</p>', 'wide') }}
-</div>
-
-{% if n.density %}
-<h2>Teams per state</h2>
-{{ para(n.density) }}
-<div class="charts">
-  {{ card("Teams per state against the state's median score", charts.density,
-          '<p class="chart-note">Each dot is a state; ' ~ r.state ~ ', the largest state and the highest median are labeled. The dashed line is the national median (of teams, not of states).</p>', 'wide') }}
-</div>
-{% endif %}
-
-<h2>Images</h2>
-{{ para(n.attempts) }}
-{{ para(n.images) }}
-<div class="charts pair">
-  {{ card('Score by number of images attempted', charts.attempts, legend) }}
-  {{ card('Completion per image', charts.completion, legend) }}
-</div>
-<div class="table-wrap">
-<table class="board">
-  <thead><tr><th>Image</th><th class="num">Items</th><th class="num">Teams attempted</th><th class="num">Median completion</th>
-    <th class="num">Middle half</th><th class="num">Median score</th><th class="num">Best score</th><th class="num">Found everything</th></tr></thead>
-  <tbody>
-  {% for img in r.images %}
-  <tr><td>{{ img.name }}</td><td class="num">{{ img.total_items or '' }}</td><td class="num">{{ img.attempted }}</td>
-    <td class="num">{{ '%.0f%%' % (100 * img.completion.median) if img.completion.median is not none else '–' }}</td>
-    <td class="num">{% if img.completion.n > 1 %}{{ '%.0f' % (100 * img.completion.q1) }}–{{ '%.0f%%' % (100 * img.completion.q3) }}{% endif %}</td>
-    <td class="num">{{ img.score.median | num }}</td><td class="num">{{ img.score.max | num }}</td><td class="num">{{ img.perfect or '' }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-<h3>Items found per image</h3>
-<div class="charts small-multiples">
-  {% for img in r.images %}{{ card(img.name ~ ' (' ~ (img.total_items or '?') ~ ' items)', charts['finds:' ~ img.name]) }}{% endfor %}
-</div>
-
-{% if r.drivers %}{% set d = r.drivers %}
-<h2 id="drivers">What separated teams
-  {% call tip("drivers-help", "How the model works") %}
-  A regression on ranks: how a team's place in the score ranking follows from its completion on each image (0 if it
-  never opened it), its Cisco score and its play time. The <strong>share of the spread</strong> splits the
-  differences between teams across these. Strong teams do well on everything, so each component gets its average
-  contribution over every order of adding them. The <strong>effect</strong> is standardized: +0.50 means that a
-  team one standard deviation higher on that component placed half a standard deviation higher, with the others held
-  the same. The 95% intervals come from resampling the teams. The total is mostly the sum of these parts, so this
-  shows where the differences came from, not why.
-  {% endcall %}
-</h2>
-{{ para(n.drivers) }}
-<div class="charts">
-  {{ card('Share of the spread in scores', charts.drivers, '<p class="chart-note">The line on each bar is its 95% interval.</p>', 'wide') }}
-</div>
-<details class="table-view"><summary>The model (table)</summary>
-<div class="table-wrap">
-<table class="board">
-  <thead><tr><th>Component</th><th class="num">Share of the spread</th><th class="num">95% CI</th>
-    <th class="num" title="Standardized effect, with the other components held the same">Effect</th><th class="num">95% CI</th></tr></thead>
-  <tbody>{% for c in d.components %}
-  <tr><td>{{ c.name }}</td><td class="num">{{ '%.0f%%' % (100 * c.share) }}</td>
-    <td class="num">{{ '%.0f' % (100 * ([c.share_ci[0], 0] | max)) }}–{{ '%.0f%%' % (100 * c.share_ci[1]) }}</td>
-    <td class="num">{{ ('%+.2f' % c.beta) | replace('-', '−') }}</td>
-    <td class="num">{{ ('%+.2f' % c.beta_ci[0]) | replace('-', '−') }} to {{ ('%+.2f' % c.beta_ci[1]) | replace('-', '−') }}</td></tr>{% endfor %}</tbody>
-</table>
-</div>
-</details>
-{% if d.margins %}
-<h3>What the next items were worth</h3>
-<div class="table-wrap">
-<table class="board">
-  <thead><tr><th>Image</th><th class="num" title="Points per item among teams without penalties that found more than the median">≈ Points per item</th>
-    <th class="num">Median items</th><th class="num">Top quarter</th><th class="num">≈ Points between them</th></tr></thead>
-  <tbody>{% for m in d.margins %}
-  <tr><td>{{ m.image }}</td><td class="num">{{ '%.1f' % m.per_item if m.per_item else '–' }}</td>
-    <td class="num">{{ m.median | num }}</td><td class="num">{{ m.top | num }}</td>
-    <td class="num">{{ '%.0f' % m.points if m.per_item else '–' }}</td></tr>{% endfor %}</tbody>
-</table>
-</div>
-<p class="muted small">Items found across the whole field (0 for teams that never opened the image). Estimates: items on
-  an image aren't all worth the same, or equally hard.</p>
-{% endif %}
 {% endif %}
 
 {% set f = r.focus %}
@@ -338,7 +184,7 @@
     <th class="num">Our mean penalties</th><th class="num">Field mean</th><th class="num" title="Fisher's exact test, two-sided">p</th>
     <th class="num">≈ Points we lost</th></tr></thead>
   <tbody>{% for x in f.penalties %}
-  <tr class="{{ 'watched' if x.higher }}"><td>{{ x.image }}</td><td class="num">{{ x.ours_with }} of {{ x.ours_n }}</td>
+  <tr class="{{ 'higher' if x.higher }}"><td>{{ x.image }}</td><td class="num">{{ x.ours_with }} of {{ x.ours_n }}</td>
     <td class="num">{{ '%.0f%%' % (100 * x.field_share) }} <span class="muted small">({{ x.field_with }} of {{ x.field_n }})</span></td>
     <td class="num">{{ '%.2f' % x.ours_mean }}</td><td class="num">{{ '%.2f' % x.field_mean }}</td>
     <td class="num">{{ x.p | ptext if x.ours_with or x.field_with == 0 else '' }}</td><td class="num">{{ '%.0f' % x.ours_lost if x.ours_lost >= 0.5 else '' }}</td></tr>{% endfor %}</tbody>
@@ -408,12 +254,7 @@
 {% endif %}
 {% endif %}
 
-{% if n.challenge %}
-<h2>Cisco Networking Challenge</h2>
-{{ para(n.challenge) }}
-{% endif %}
-
-<h2>In-round progress</h2>
+<h2 id="progress">In-round progress</h2>
 {% if r.progress %}
 {{ para(n.progress) }}
 <div class="charts">
@@ -471,8 +312,200 @@
 </div>
 {% endif %}
 {% endif %}
+{% else %}
+<p class="empty">No 5-minute history in this data set.</p>
+{% endif %}
+
+<p class="part-break" id="field"><span>The field: every team in the division</span></p>
+
+{% set ch = cmp.choices %}
+<h2 id="compare">Comparisons
+  {% call tip("compare-help", "About the comparisons") %}
+  Choose teams to follow (rivals, last year's state finalists), another state and how many of the top teams
+  nationally to set beside {{ r.state }}. The choices are saved for the division, for every coach: each
+  {{ info.division }} report and the season pages use them. Teams we follow get a ring in every chart and a ★ in
+  every table. "Against {{ r.state }}" is the chance a random team from the group outscored a random {{ r.state }}
+  team, with the Mann–Whitney p-value.
+  {% endcall %}
+</h2>
+{% if cmp.followed %}
+<h3>Teams we follow</h3>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Team</th><th>State</th><th class="num">State place</th><th class="num">National</th>
+    <th class="num">Outscored</th><th class="num">Score</th><th class="num">Play time</th><th class="num">Images</th></tr></thead>
+  <tbody>{% for f in cmp.followed %}{% set t = f.team %}
+  <tr data-team="{{ t.team_number }}"><td>{{ t.team_number }}{% if t.name %} <span class="muted">{{ t.name }}</span>{% endif %}</td>
+    <td>{{ t.location }}</td><td class="num">{{ f.state_place or '' }}</td><td class="num">{{ t.place_division or '' }}</td>
+    <td class="num">{{ '%.0f' % f.percentile }}%</td><td class="num strong">{{ t.score | num }}</td>
+    <td class="num mono">{{ t.play_time | hms }}</td><td class="num">{{ r.images_attempted(t) }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+{% if cmp.missing %}<p class="muted small">Not in this data set: {{ cmp.missing | join(', ') }}.</p>{% endif %}
+{% if ch.state and not cmp.other_state %}<p class="muted small">{% if ch.state == r.state %}{{ ch.state }} is the state
+  this report is read for.{% else %}No {{ ch.state }} teams in this data set.{% endif %}</p>{% endif %}
+<div class="charts">
+  {{ card('Comparison groups', charts.compare, '<p class="chart-note">Boxes are the middle half of each group, the line is the median. ' ~ r.state ~ ' is highlighted; teams we follow have a ring.</p>' ~ legend ~ (follow_legend if cmp.followed else ''), 'wide') }}
+</div>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Group</th><th class="num">Teams</th><th class="num">Median</th><th class="num">Middle half</th>
+    <th class="num">Best</th><th class="num" title="The chance a random team from the group outscored a random {{ r.state }} team">Against {{ r.state }}</th>
+    <th class="num">p</th></tr></thead>
+  <tbody>{% for g in cmp.groups %}{% set d = g.score %}
+  <tr{% if g.key == 'state' %} class="state-row"{% endif %}><td>{{ g.label }}</td><td class="num">{{ d.n }}</td><td class="num">{{ d.median | num }}</td>
+    <td class="num">{% if d.n > 1 %}{{ d.q1 | num }}–{{ d.q3 | num }}{% endif %}</td><td class="num">{{ d.max | num }}</td>
+    {% if g.test and g.test.mw %}<td class="num">{{ '%.0f%%' % (100 * g.test.mw.prob_sup) }}</td><td class="num">{{ g.test.mw.p | ptext }}</td>
+    {% else %}<td class="num muted">–</td><td class="num muted">–</td>{% endif %}</tr>{% endfor %}</tbody>
+</table>
+</div>
+{% set back = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
+{% with division = info.division %}{% include "_analysis_choices.html" %}{% endwith %}
+
+<h2 id="scores">Scores
+  {% call tip("tests-help", "How the tests work") %}
+  Scores are lopsided, with ties and outliers, so the comparisons use ranks rather than averages. <strong>"A random
+  GA team outscored a random team from elsewhere 58% of the time"</strong> is the effect size: 50% would mean no
+  difference. The <strong>95% CI</strong> (confidence interval) is the range the true value plausibly lies in, from
+  resampling the teams (bootstrap). The <strong>p-value</strong> (Mann–Whitney test) is how often chance alone would
+  produce a difference this large; below 0.05 counts as statistically significant. Our own 3–4 teams are too few to
+  test within one round; the season pages test them across rounds (each team-round counted once, so treat those
+  results as a guide). Correlations are rank correlations (ρ) with their
+  p-values.
+  {% endcall %}
+</h2>
+{{ para(n.scores) }}
+<div class="charts">
+  {{ card('Score by state, highest median first', charts.state_boxes,
+          '<p class="chart-note">Boxes are the middle half of each state\'s teams, the line is the median and the whiskers reach 1.5× the box. ' ~ r.state ~ ' is highlighted; the dashed line is the national median. Faded boxes are states with fewer than 5 teams, whose medians are unreliable.</p>', 'wide') }}
+  {{ card('Where teams landed', charts.strips, legend, 'wide') }}
+</div>
+<details class="table-view"><summary>Scores by group (table)</summary>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Group</th><th class="num">Teams</th><th class="num">Median</th><th class="num" title="95% bootstrap confidence interval of the median">95% CI</th>
+    <th class="num">Middle half</th><th class="num">Mean</th><th class="num">Best</th></tr></thead>
+  <tbody>
+  {% for key, label in [('national', 'Nationally'), ('state', r.state), ('district', 'District (incl. ours)'), ('ems', 'Our teams')] %}
+  {% set d = r.score[key] %}
+  <tr><td>{{ label }}</td><td class="num">{{ d.n }}</td><td class="num">{{ d.median | num }}</td>
+    <td class="num">{% set ci = r.median_ci.get(key) %}{% if ci %}{{ ci[0] | num }}–{{ ci[1] | num }}{% endif %}</td>
+    <td class="num">{% if d.n > 1 %}{{ d.q1 | num }}–{{ d.q3 | num }}{% endif %}</td>
+    <td class="num">{{ d.mean | num }}</td><td class="num">{{ d.max | num }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if r.density %}
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>State</th><th class="num">Teams</th><th class="num">Median</th><th class="num">Middle half</th><th class="num">Best</th></tr></thead>
+  <tbody>{% for s in r.density.states %}<tr class="{{ 'state-row' if s.state == r.state }}"><td>{{ s.state }}</td><td class="num">{{ s.n }}</td>
+    <td class="num">{{ s.score.median | num }}</td><td class="num">{% if s.n > 1 %}{{ s.score.q1 | num }}–{{ s.score.q3 | num }}{% endif %}</td>
+    <td class="num">{{ s.score.max | num }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+</details>
+
+<h2 id="time">Score and play time</h2>
+{{ para(n.time) }}
+<div class="charts pair">
+  {{ card('Score distribution', charts.score_hist, bar_legend) }}
+  {{ card('Play time distribution', charts.time_hist) }}
+  {{ card('Score against play time', charts.heatmap, '<p class="chart-note">Darker cells hold more teams (15 minutes × a score band); our teams are the orange dots.</p>', 'wide') }}
+</div>
+
+{% if n.density %}
+<h2 id="states">Teams per state</h2>
+{{ para(n.density) }}
+<div class="charts">
+  {{ card("Teams per state against the state's median score", charts.density,
+          '<p class="chart-note">Each dot is a state; ' ~ r.state ~ ', the largest state and the highest median are labeled. The dashed line is the national median (of teams, not of states).</p>', 'wide') }}
+</div>
+{% endif %}
+
+<h2 id="images">Images</h2>
+{{ para(n.attempts) }}
+{{ para(n.images) }}
+<div class="charts pair">
+  {{ card('Score by number of images attempted', charts.attempts, legend) }}
+  {{ card('Completion per image', charts.completion, legend) }}
+</div>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Image</th><th class="num">Items</th><th class="num">Teams attempted</th><th class="num">Median completion</th>
+    <th class="num">Middle half</th><th class="num">Median score</th><th class="num">Best score</th><th class="num">Found everything</th></tr></thead>
+  <tbody>
+  {% for img in r.images %}
+  <tr><td>{{ img.name }}</td><td class="num">{{ img.total_items or '' }}</td><td class="num">{{ img.attempted }}</td>
+    <td class="num">{{ '%.0f%%' % (100 * img.completion.median) if img.completion.median is not none else '–' }}</td>
+    <td class="num">{% if img.completion.n > 1 %}{{ '%.0f' % (100 * img.completion.q1) }}–{{ '%.0f%%' % (100 * img.completion.q3) }}{% endif %}</td>
+    <td class="num">{{ img.score.median | num }}</td><td class="num">{{ img.score.max | num }}</td><td class="num">{{ img.perfect or '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<h3>Items found per image</h3>
+<div class="charts small-multiples">
+  {% for img in r.images %}{{ card(img.name ~ ' (' ~ (img.total_items or '?') ~ ' items)', charts['finds:' ~ img.name]) }}{% endfor %}
+</div>
+
+{% if r.drivers %}{% set d = r.drivers %}
+<h2 id="drivers">What separated teams
+  {% call tip("drivers-help", "How the model works") %}
+  A regression on ranks: how a team's place in the score ranking follows from its completion on each image (0 if it
+  never opened it), its Cisco score and its play time. The <strong>share of the spread</strong> splits the
+  differences between teams across these. Strong teams do well on everything, so each component gets its average
+  contribution over every order of adding them. The <strong>effect</strong> is standardized: +0.50 means that a
+  team one standard deviation higher on that component placed half a standard deviation higher, with the others held
+  the same. The 95% intervals come from resampling the teams. The total is mostly the sum of these parts, so this
+  shows where the differences came from, not why.
+  {% endcall %}
+</h2>
+{{ para(n.drivers) }}
+<div class="charts">
+  {{ card('Share of the spread in scores', charts.drivers, '<p class="chart-note">The line on each bar is its 95% interval.</p>', 'wide') }}
+</div>
+<details class="table-view"><summary>The model (table)</summary>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Component</th><th class="num">Share of the spread</th><th class="num">95% CI</th>
+    <th class="num" title="Standardized effect, with the other components held the same">Effect</th><th class="num">95% CI</th></tr></thead>
+  <tbody>{% for c in d.components %}
+  <tr><td>{{ c.name }}</td><td class="num">{{ '%.0f%%' % (100 * c.share) }}</td>
+    <td class="num">{{ '%.0f' % (100 * ([c.share_ci[0], 0] | max)) }}–{{ '%.0f%%' % (100 * c.share_ci[1]) }}</td>
+    <td class="num">{{ ('%+.2f' % c.beta) | replace('-', '−') }}</td>
+    <td class="num">{{ ('%+.2f' % c.beta_ci[0]) | replace('-', '−') }} to {{ ('%+.2f' % c.beta_ci[1]) | replace('-', '−') }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+</details>
+{% if d.margins %}
+<h3>What the next items were worth</h3>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Image</th><th class="num" title="Points per item among teams without penalties that found more than the median">≈ Points per item</th>
+    <th class="num">Median items</th><th class="num">Top quarter</th><th class="num">≈ Points between them</th></tr></thead>
+  <tbody>{% for m in d.margins %}
+  <tr><td>{{ m.image }}</td><td class="num">{{ '%.1f' % m.per_item if m.per_item else '–' }}</td>
+    <td class="num">{{ m.median | num }}</td><td class="num">{{ m.top | num }}</td>
+    <td class="num">{{ '%.0f' % m.points if m.per_item else '–' }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+<p class="muted small">Items found across the whole field (0 for teams that never opened the image). Estimates: items on
+  an image aren't all worth the same, or equally hard.</p>
+{% endif %}
+{% endif %}
+
+{% if n.challenge %}
+<h2 id="cisco">Cisco Networking Challenge</h2>
+{{ para(n.challenge) }}
+{% endif %}
+
+{% if r.progress %}
 {% if r.order %}{% set o = r.order %}
-<h3 id="order">Image order
+<h2 id="order">Image order
   {% call tip("order-help", "How the order is inferred") %}
   A team's order is the order of its <strong>first points</strong> on each image in the 5-minute history, not when it
   opened them. Images whose first points came within one check of each other count as started together
@@ -480,7 +513,7 @@
   {{ o.cut | num }} points or more. Groups of 5 or more teams are tested with a Kruskal–Wallis test on the ranks,
   adjusted (Holm) for testing both starts and full orders.
   {% endcall %}
-</h3>
+</h2>
 {{ para(n.order) }}
 <div class="charts">
   {{ card('Score by first image', charts.starts, legend, 'wide') }}
@@ -501,8 +534,6 @@
 {{ order_table('Started with', o.starts, o.start_p) }}
 {% if o.images | length > 2 %}{{ order_table('Full order (the %d most common of %d)' % (o.orders | length, o.order_count) if o.order_count > o.orders | length else 'Full order', o.orders, o.order_p) }}{% endif %}
 {% endif %}
-{% else %}
-<p class="empty">No 5-minute history in this data set.</p>
 {% endif %}
 
 <h2 id="top">Top teams</h2>
@@ -518,20 +549,20 @@
 <table class="board">
   <thead><tr><th class="num">National</th><th>Team</th><th>State</th><th class="num">State place</th><th class="num">Score</th></tr></thead>
   <tbody>{% for t in r.teams[:top] %}
-  <tr class="{{ 'watched' if t.grp == 'ems' }}" data-team="{{ t.team_number }}"><td class="num">{{ t.place_division or loop.index }}</td>
+  <tr class="{{ 'ours' if t.grp == 'ems' }}" data-team="{{ t.team_number }}"><td class="num">{{ t.place_division or loop.index }}</td>
     <td>{{ t.team_number }}{% if t.name %} <span class="muted">{{ t.name }}</span>{% endif %}</td><td>{{ t.location }}</td>
     <td class="num">{{ t.place_state_division or '' }}</td><td class="num strong">{{ t.score | num }}</td></tr>{% endfor %}</tbody>
 </table>
 </div>
 
-<h2>{{ r.state }} teams</h2>
+<h2 id="state-teams">{{ r.state }} teams</h2>
 <div class="table-wrap">
 <table class="board">
   <thead><tr><th class="num">State</th><th>Team</th><th class="num">National</th>{% if r.has_challenge %}<th class="num">Cisco</th>{% endif %}<th class="num">Score</th>
     <th class="num">Behind the team above</th><th class="num">Behind the leader</th></tr></thead>
   <tbody>
   {% for t, gap, lead in r.state_table %}
-  <tr class="{{ 'watched' if t.grp == 'ems' }}" data-team="{{ t.team_number }}"><td class="num">{{ t.place_state_division or loop.index }}</td>
+  <tr class="{{ 'ours' if t.grp == 'ems' }}" data-team="{{ t.team_number }}"><td class="num">{{ t.place_state_division or loop.index }}</td>
     <td>{{ t.team_number }}{% if t.name %} <span class="muted">{{ t.name }}</span>{% endif %}</td>
     <td class="num">{{ t.place_division or '' }}</td>{% if r.has_challenge %}<td class="num">{{ t.cisco | num }}</td>{% endif %}<td class="num strong">{{ t.score | num }}</td>
     <td class="num">{{ gap | num if gap else '' }}</td><td class="num">{{ lead | num if lead else '' }}</td></tr>
@@ -587,7 +618,10 @@
   <button type="submit" class="danger">Delete this data set</button>
 </form>
 {% endif %}
+</div>
+</div>
 <script src="{{ static_url('charts.js') }}" defer></script>
 <script src="{{ static_url('analysis_charts.js') }}" defer></script>
 <script src="{{ static_url('countdown.js') }}" defer></script>
+<script src="{{ static_url('report_nav.js') }}" defer></script>
 {% endblock %}
