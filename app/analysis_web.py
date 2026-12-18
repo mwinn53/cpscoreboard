@@ -234,7 +234,7 @@ async def report_page(request: Request, round_id: int, top: int = 25, state: str
                       me: Device = Depends(require_coach)):
     from .analysis import cached_report
     from .analysis_charts import (advance_legend, compare_strips, follow_legend, progress_legend, round_charts,
-                                  team_legend)
+                                  cutoff_legend, team_legend)
     from .analysis_choices import comparison
     from .analysis_compare import round_context
     store, collector = _state(request)
@@ -262,7 +262,7 @@ async def report_page(request: Request, round_id: int, top: int = 25, state: str
                  ai=ai, narrative=ai["narrative"] if ai else None,
                  round_choices=ROUND_CHOICES,
                  legend=team_legend(state), bar_legend=team_legend(state, toggles=False), progress_legend=progress_legend(report),
-                 advance_legend=advance_legend(report), status=status, top=top,
+                 advance_legend=advance_legend(report), cutoff_legend=cutoff_legend(report), status=status, top=top,
                  top_choices=TOP_CHOICES, others=others, notice=request.query_params.get("notice"),
                  home_state=_home_state(request), cmp=cmp, compare_top=COMPARE_TOP, follow_legend=follow_legend(),
                  states=sorted({t.location for t in report.teams if t.location}))

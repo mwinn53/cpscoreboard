@@ -126,6 +126,7 @@ class Advancement:
     standings: list[Standing] = field(default_factory=list)
     pool: list[FieldDot] = field(default_factory=list)      # every team in the pool
     hunt: tuple[float, float] | None = None   # projection: the Introductory Round scores of the teams in the hunt
+    awards: dict[str, list[FieldDot]] = field(default_factory=dict)   # State Round: each state's top 3 (ties kept)
 
 
 def _label(t: TeamRow) -> str:
@@ -237,6 +238,8 @@ def _standings(r, totals: dict[str, tuple[float | None, float | None]], teams: d
     state = sorted((v for num, v in total.items() if v > 0 and teams[num].location == r.state), reverse=True)
     if stage == "state" and len(state) >= AWARDS:
         out.award_cut = state[AWARDS - 1]
+    if stage == "state":
+        out.awards = _awards(r.state, out.pool)
     for res in r.ems:
         num = res.team.team_number
         if num not in total:
@@ -248,6 +251,21 @@ def _standings(r, totals: dict[str, tuple[float | None, float | None]], teams: d
                                      if x != num and v > mine and teams[x].location == r.state)
             st.award_margin = mine - out.award_cut if out.award_cut is not None else None
         out.standings.append(st)
+    return out
+
+
+def _awards(home: str, pool: list[FieldDot]) -> dict[str, list[FieldDot]]:
+    """Each state's top three on the combined score (AFA State Awards), ties at third kept; the report's state
+    first, then the rest by name."""
+    by: dict[str, list[FieldDot]] = {}
+    for d in pool:
+        if d.team.location:
+            by.setdefault(d.team.location, []).append(d)
+    out = {}
+    for loc in sorted(by, key=lambda s: (s != home, s)):
+        ranked = sorted(by[loc], key=lambda d: -d.value)
+        third = ranked[min(AWARDS, len(ranked)) - 1].value
+        out[loc] = [d for d in ranked if d.value >= third]
     return out
 
 

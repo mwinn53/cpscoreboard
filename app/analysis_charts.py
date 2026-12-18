@@ -197,7 +197,7 @@ def _hbox(parts: list[str], cy: float, half: float, d: Describe, values, x: Scal
 
 
 def _dot(parts: list[str], cx: float, cy: float, cls: str, tip: str | None, team: str = "") -> None:
-    r = 5 if cls == "ours" else 4 if "big" in cls else 3.5 if cls in ("district", "state") else 2.5
+    r = 5 if cls == "ours" else 4 if "big" in cls else 3.5 if cls in ("district", "state", "award") else 2.5
     t = f' data-tip="{escape(tip)}"' if tip else ""
     t += f' data-team="{escape(team)}"' if team else ""
     parts.append(f'<circle class="dot {cls}" cx="{cx:.1f}" cy="{cy:.1f}" r="{r}"{t}/>')
@@ -733,15 +733,27 @@ def cutoff_chart(r: RoundReport, width: int = W) -> str:
                      f'← {len(a.pool) - made} teams below</text>')
         parts.append(f'<text class="ref-label" x="{xc + 8:.1f}" y="{y0 - 6}">'
                      f'{made} teams proceed to the {what} →</text>')
-    for d in sorted(a.pool, key=lambda d: _ORDER[team_class(d.team, r.state)]):
+    award = {d.team.team_number for top in a.awards.values() for d in top}
+    rings = []
+    for d in sorted(a.pool, key=lambda d: (d.team.team_number in award, _ORDER[team_class(d.team, r.state)])):
         t, cls = d.team, team_class(d.team, r.state)
+        top = t.team_number in award
+        if top and t.location != r.state:
+            cls = "award"                     # another state's top 3: a small solid green dot
+        elif top:
+            rings.append(d)                   # our state's top 3: a green ring around the team's own dot
         if projected:
             extra = f" · {100 * d.chance:.0f}% chance of the Semifinals if it plays the State Round"
         else:
             extra = f" · {'+' if d.value >= a.cut else '−'}{num(abs(d.value - a.cut))} vs the cutoff"
         name = f" {t.name}" if t.name else ""
+        if top:
+            extra += f" · top 3 in {t.location}"
         tip = f"{t.team_number}{name} · {t.location} · {num(d.value)}{extra}" if cls != "other" else None
         _dot(parts, x(d.value), cy + jitter(t.team_number) * (strip / 2 - 8), cls, tip, t.team_number)
+    for d in rings:
+        parts.append(f'<circle class="award-ring" cx="{x(d.value):.1f}" '
+                     f'cy="{cy + jitter(d.team.team_number) * (strip / 2 - 8):.1f}" r="6"/>')
     parts.append(f'<line class="axis" x1="{left}" x2="{width - RIGHT}" y1="{y1}" y2="{y1}"/>')
     title = (a.intro_label or "Introductory Round") + " score" if projected else (
         "Introductory + State Round score" if a.stage == "state" else "Semifinal score")
@@ -749,6 +761,14 @@ def cutoff_chart(r: RoundReport, width: int = W) -> str:
     label = ("Every team's Introductory Round score, with the teams still in the hunt for the Semifinals shaded"
              if projected else "Every team's score against the cutoff")
     return _svg(width, height, label, parts)
+
+def cutoff_legend(r: RoundReport) -> str:
+    """The award markers on the cutoff chart (State Round only); the team groups have their own legend."""
+    a = r.advance
+    if not a or not a.awards:
+        return ""
+    return legend([Item("Top 3 in another state", "award"), Item(f"Top 3 in {r.state}", "award-ring")])
+
 
 def _hours(v: float) -> str:
     return f"{v / 60:.0f} h" if v % 60 == 0 else f"{v / 60:.2f} h"
