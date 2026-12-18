@@ -433,3 +433,43 @@ a.tab[aria-current="page"] { color: var(--text); background: color-mix(in srgb, 
   background: var(--accent); color: var(--bg); font-weight: 600; text-decoration: none; }
 .skip-link:focus { top: 8px; }
 main:focus { outline: none; }
+
+/* --- Round reports (#115): contents, reading width, one set of highlight colors --- */
+.report-layout { display: grid; grid-template-columns: minmax(0, 1fr); }
+.toc ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.toc a { display: block; padding: 3px 8px; border-left: 2px solid transparent; color: var(--muted); text-decoration: none; font-size: 13px; }
+.toc a:hover { color: var(--text); }
+.toc a[aria-current="true"] { color: var(--text); font-weight: 600; border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.toc-part { margin: 10px 0 2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.toc-side { display: none; }
+.toc-jump { position: sticky; top: 0; z-index: 6; margin: 8px 0; padding: 6px 10px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; }
+.toc-jump > summary { cursor: pointer; font-weight: 600; }
+.toc-jump[open] nav { max-height: 60vh; overflow: auto; }
+@media (min-width: 1200px) {
+  .report-layout { grid-template-columns: 190px minmax(0, 1fr); gap: 24px; }
+  .toc-side { display: block; position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 24px); overflow: auto; padding-top: 12px; }
+  .toc-jump { display: none; }
+}
+.report-body h2[id], .report-body h3[id] { scroll-margin-top: 56px; }
+@media (min-width: 1200px) { .report-body h2[id], .report-body h3[id] { scroll-margin-top: 12px; } }
+.anchor { margin-left: 6px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
+h2:hover > .anchor, h3:hover > .anchor, .anchor:focus-visible { opacity: 1; }
+.part-break { display: flex; align-items: center; gap: 12px; margin: 36px 0 8px; color: var(--muted); font-size: 12px;
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.part-break::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.report-body .narrative, .report-body .findings, .report-body .chart-note, .report-body > p { max-width: 75ch; }
+details.how { margin: -4px 0 12px; max-width: 75ch; }
+details.how > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+details.how > p { margin: 6px 0 0; color: var(--muted); }
+/* Full-width charts are drawn no wider than 900 px, so their text stays near its intended size. */
+.chart-card.wide > .chart-wrap, .chart-card.wide > svg.chart { max-width: 900px; }
+/* Highlights: our teams orange (as in the charts), the state blue, a worse-than-the-field row amber; a picked team
+   is stronger than all of them, with a bar, so it shows even on one of our teams. */
+.board tr.ours > td { background: color-mix(in srgb, var(--s2) 14%, transparent); }
+.board tr.state-row > td { background: color-mix(in srgb, var(--s1) 14%, transparent); }
+.board tr.higher > td { background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.board tr.picked > td { background: color-mix(in srgb, var(--s2) 34%, transparent); font-weight: 600; }
+.board tr.picked > td:first-child { box-shadow: inset 4px 0 0 var(--s2); }
+@media print { .report-layout { display: block; } details.how > summary { display: none; } }
