@@ -103,6 +103,17 @@ class Standing:
 
 
 @dataclass
+class FieldDot:
+    """One team in the pool, for the cutoff chart: its score so far and, in a projection, its chance."""
+    team: TeamRow
+    value: float             # Introductory Round score (projection) or the score that counts at the line
+    chance: float | None = None   # share of simulations in which it played and reached the Semifinals
+
+
+HUNT = (0.1, 0.9)        # "in the hunt": a 10–90% chance of the Semifinals after the Introductory Round
+
+
+@dataclass
 class Advancement:
     stage: str               # "projection", "state" or "semifinal"
     n: int                   # teams in the pool
@@ -113,6 +124,8 @@ class Advancement:
     model: Model | None = None
     projections: list[Projection] = field(default_factory=list)
     standings: list[Standing] = field(default_factory=list)
+    pool: list[FieldDot] = field(default_factory=list)      # every team in the pool
+    hunt: tuple[float, float] | None = None   # projection: the Introductory Round scores of the teams in the hunt
 
 
 def _label(t: TeamRow) -> str:
@@ -189,6 +202,12 @@ def projection(r, store: AnalysisStore) -> Advancement | None:
     k = math.ceil(SEMI_SHARE * n)
     played_scores = state[state > 0]
     in_state = np.array([t.location == r.state for t in pool])
+    # Each team's chance if it plays the State Round (a team that skips it rarely gets there, whatever its rank).
+    plays = state > 0
+    made = (total >= _kth(total, k)[:, None]) & plays
+    chances = made.sum(axis=0) / np.maximum(plays.sum(axis=0), 1)
+    dots = [FieldDot(t, float(intro[i]), float(chances[i])) for i, t in enumerate(pool)]
+    hunting = [d.value for d in dots if HUNT[0] <= d.chance <= HUNT[1]]
     out = []
     for t in ours:
         j = index[t.team_number]
@@ -200,7 +219,8 @@ def projection(r, store: AnalysisStore) -> Advancement | None:
             award = _need(f"a top-{AWARDS} {r.state} award", _kth(mates, AWARDS) - intro[j], state[:, j],
                           played_scores)
         out.append(Projection(t, _label(t), float(intro[j]), float(np.median(state[:, j])), semis, award))
-    return Advancement("projection", n, k, model=m, projections=out)
+    return Advancement("projection", n, k, model=m, projections=out, pool=dots,
+                       hunt=(min(hunting), max(hunting)) if hunting else None)
 
 
 def _standings(r, totals: dict[str, tuple[float | None, float | None]], teams: dict[str, TeamRow],
@@ -212,7 +232,8 @@ def _standings(r, totals: dict[str, tuple[float | None, float | None]], teams: d
         return None
     share = SEMI_SHARE if stage == "state" else None
     k = math.ceil(share * n) if share else min(FINALS, n)
-    out = Advancement(stage, n, k, cut=pool[k - 1], intro_label=intro_label)
+    out = Advancement(stage, n, k, cut=pool[k - 1], intro_label=intro_label,
+                      pool=[FieldDot(teams[num], v) for num, v in total.items() if v > 0])
     state = sorted((v for num, v in total.items() if v > 0 and teams[num].location == r.state), reverse=True)
     if stage == "state" and len(state) >= AWARDS:
         out.award_cut = state[AWARDS - 1]

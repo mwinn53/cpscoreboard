@@ -233,6 +233,7 @@
 <div id="projection">
 {% if n.advance_teams %}<ul class="narrative">{% for line in n.advance_teams %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
 <div class="charts">
+  {{ card('Who is in the hunt for the Semifinals', charts.cutoff, legend ~ '<p class="chart-note">Shaded: teams with a 10–90% chance of the Semifinals in the projection, if they play the State Round; to its left, less; to its right, more.</p>', 'wide') }}
   {{ card('State Round points needed (projected)', charts.advance, advance_legend ~ '<p class="chart-note">Bars: the likely range (middle 80% of simulations); line: the median.</p>', 'wide') }}
 </div>
 <div class="table-wrap">
@@ -251,6 +252,9 @@
 </div>
 {% else %}
 {% if n.advance_teams %}<ul class="narrative">{% for line in n.advance_teams %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+<div class="charts">
+  {{ card('Above and below the cutoff', charts.cutoff, legend, 'wide') }}
+</div>
 <div class="table-wrap">
 <table class="board">
   <thead><tr><th>Team</th>{% if a.stage == "state" %}<th class="num">{{ a.intro_label or 'Introductory Round' }}</th>

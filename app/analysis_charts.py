@@ -695,6 +695,59 @@ def advance_legend(r: RoundReport) -> str:
     return legend(items)
 
 
+def cutoff_chart(r: RoundReport, width: int = W) -> str:
+    """Every team in the pool as a dot on one horizontal strip. After the Introductory Round: its score, with the
+    band of teams still in the hunt (a 10–90% chance of the Semifinals) shaded. After the State Round or the
+    Semifinals: the score that counts, with the cutoff line between who advanced and who didn't."""
+    a = r.advance
+    if not a or not a.pool:
+        return ""
+    projected = a.stage == "projection"
+    values = [d.value for d in a.pool] + ([a.cut] if a.cut is not None else [])
+    tv = ticks(min(values), max(values))
+    left, strip = 16, 96
+    pad = 36 if projected else 22
+    height = TOP + pad + strip + BOTTOM
+    y0, y1 = TOP + pad, TOP + pad + strip
+    cy = (y0 + y1) / 2
+    x = Scale(tv[0], tv[-1], left, width - RIGHT)
+    parts: list[str] = []
+    for v in tv:
+        parts.append(f'<line class="grid" x1="{x(v):.1f}" x2="{x(v):.1f}" y1="{y0}" y2="{y1}"/>')
+    if projected and a.hunt:
+        lo, hi = x(a.hunt[0]), x(a.hunt[1])
+        parts.append(f'<rect class="hunt" x="{lo:.1f}" y="{y0}" width="{max(hi - lo, 2):.1f}" height="{strip}" rx="4"/>')
+        hunting = sum(1 for d in a.pool if 0.1 <= d.chance <= 0.9)
+        parts.append(f'<text class="ref-label" x="{(lo + hi) / 2:.1f}" y="{y0 - 22}" text-anchor="middle">'
+                     f'In the hunt · {hunting}</text>')
+        parts.append(f'<text class="ref-label" x="{lo - 8:.1f}" y="{y0 - 6}" text-anchor="end">← Long shots</text>')
+        parts.append(f'<text class="ref-label" x="{hi + 8:.1f}" y="{y0 - 6}">Likely in →</text>')
+    elif a.cut is not None:
+        what = "Semifinals" if a.stage == "state" else "National Finals"
+        made = sum(1 for d in a.pool if d.value >= a.cut)
+        xc = x(a.cut)
+        parts.append(f'<line class="ref cut" x1="{xc:.1f}" x2="{xc:.1f}" y1="{y0 - 18}" y2="{y1}"/>')
+        parts.append(f'<text class="ref-label" x="{xc - 6:.1f}" y="{y0 - 6}" text-anchor="end">'
+                     f'← {len(a.pool) - made} below</text>')
+        parts.append(f'<text class="ref-label" x="{xc + 6:.1f}" y="{y0 - 6}">'
+                     f'{made} made the {what} ({num(a.cut)}) →</text>')
+    for d in sorted(a.pool, key=lambda d: _ORDER[team_class(d.team, r.state)]):
+        t, cls = d.team, team_class(d.team, r.state)
+        if projected:
+            extra = f" · {100 * d.chance:.0f}% chance of the Semifinals if it plays the State Round"
+        else:
+            extra = f" · {'+' if d.value >= a.cut else '−'}{num(abs(d.value - a.cut))} vs the cutoff"
+        name = f" {t.name}" if t.name else ""
+        tip = f"{t.team_number}{name} · {t.location} · {num(d.value)}{extra}" if cls != "other" else None
+        _dot(parts, x(d.value), cy + jitter(t.team_number) * (strip / 2 - 8), cls, tip, t.team_number)
+    parts.append(f'<line class="axis" x1="{left}" x2="{width - RIGHT}" y1="{y1}" y2="{y1}"/>')
+    title = (a.intro_label or "Introductory Round") + " score" if projected else (
+        "Introductory + State Round score" if a.stage == "state" else "Semifinal score")
+    _x_ticks(parts, tv, x, y1, title=title, width=width)
+    label = ("Every team's Introductory Round score, with the teams still in the hunt for the Semifinals shaded"
+             if projected else "Every team's score against the cutoff")
+    return _svg(width, height, label, parts)
+
 def _hours(v: float) -> str:
     return f"{v / 60:.0f} h" if v % 60 == 0 else f"{v / 60:.2f} h"
 
@@ -750,6 +803,7 @@ def round_charts(r: RoundReport) -> dict[str, str]:
         "completion": completion_boxes(r, HALF),
         "progress": progress_chart(r),
         "advance": advance_chart(r),
+        "cutoff": cutoff_chart(r),
         "drivers": drivers_chart(r),
         "starts": start_boxes(r),
     }

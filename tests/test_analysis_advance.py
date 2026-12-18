@@ -6,7 +6,7 @@ import pytest
 
 from app.analysis import round_report
 from app.analysis_advance import model
-from app.analysis_charts import advance_chart, advance_legend
+from app.analysis_charts import advance_chart, advance_legend, cutoff_chart
 from app.analysis_store import EMS, FINAL, LEGACY, AnalysisStore, Sample, TeamRow
 from app.store import SnapshotStore
 from test_auth import site  # noqa: F401 (fixture)
@@ -121,3 +121,22 @@ def test_the_report_marks_who_made_the_cutoff(site):  # noqa: F811
     assert ">Semifinals Cutoff (282)</th>" in page and ">Points to State Award</th>" in page
     assert '<td class="num made">+78</td>' in page and '<td class="num missed">−42</td>' in page
     assert "To the line" not in page and "To a state award" not in page
+
+
+def test_the_cutoff_chart_shows_the_whole_field(analysis):
+    _history(analysis)
+    intro = round_report(analysis, analysis.save(_sample(19, "r2", INTRO)), "GA", timeline=False)
+    a = intro.advance
+    assert len(a.pool) == 100 and a.hunt and a.hunt[0] < a.hunt[1]
+    chances = {d.team.team_number: d.chance for d in a.pool}
+    assert chances["19-0000"] > 0.9 and chances["19-0099"] < 0.1          # the top is in, the bottom out
+    assert all(a.hunt[0] <= d.value <= a.hunt[1] for d in a.pool if 0.1 <= d.chance <= 0.9)
+    chart = cutoff_chart(intro)
+    assert 'class="hunt"' in chart and "In the hunt · " in chart and "Likely in" in chart
+    assert chart.count("<circle") == 100 and "% chance of the Semifinals" in chart
+    state = round_report(analysis, analysis.save(_sample(19, "state", [100.0] * 100)), "GA", timeline=False)
+    chart = cutoff_chart(state)
+    assert 'class="ref cut"' in chart and "60 made the Semifinals (282)" in chart and "40 below" in chart
+    assert f"{HIGH}" in chart and "+78 vs the cutoff" in chart and "−42 vs the cutoff" in chart
+    semis = round_report(analysis, analysis.save(_sample(19, "sf", INTRO)), "GA", timeline=False)
+    assert "3 made the National Finals (296)" in cutoff_chart(semis)
