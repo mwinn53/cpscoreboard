@@ -88,13 +88,25 @@
 
 {% if watched or watch_missing %}
 <h2>{{ watch_label }}</h2>
-{% if watched %}{{ team_table(watched, watch_cols, watch_counts, 'watch-table') }}{% endif %}
+{% if watched %}{{ team_table(watched, watch_cols, watch_counts, 'watch-table') }}
+<p class="muted small trend-note">▸ shows this round's trend. Places: higher on the line is better.</p>{% endif %}
 {% if watch_missing %}<p class="muted">Not on the board yet: {{ watch_missing | join(', ') }}</p>{% endif %}
 {% endif %}
 
 <h2>Scoreboard <span class="muted">· showing {{ rows | length }} of {{ matched }}</span></h2>
+{% set f = filters %}
+{% set q_part = ('q=' ~ (f.q | urlencode) ~ '&') if f.q else '' %}
+{% if outside %}
+<p class="notice small outside-note">{{ outside }} match{{ 'es' if outside != 1 }} outside these filters.
+  <a class="filter-link" href="/?{{ q_part }}division=all&amp;state=all&amp;limit={{ f.limit }}"
+     data-set='{"division": "all", "state": "all"}'>Search all divisions and states</a></p>
+{% endif %}
 {% if rows %}
   {{ team_table(rows, cols, counts) }}
+  {% if matched > rows | length %}
+  <p class="show-all"><a class="filter-link" href="/?{{ q_part }}division={{ f.division | urlencode }}&amp;state={{ f.state | urlencode }}&amp;limit=0"
+     data-set='{"limit": "0"}'>Show all {{ matched }} teams</a></p>
+  {% endif %}
   {{ warning_key() }}
 {% elif shown_on_board == 0 %}
   <p class="empty">Waiting for scoreboard data…</p>
