@@ -259,7 +259,7 @@
 <table class="board">
   <thead><tr><th>Team</th>{% if a.stage == "state" %}<th class="num">{{ a.intro_label or 'Introductory Round' }}</th>
     <th class="num">State Round</th><th class="num">Combined</th>{% else %}<th class="num">Semifinal</th>{% endif %}
-    {% set cutoff = 'Semifinals' if a.stage == "state" else 'National Finals' %}<th class="num" title="Points above (+) or below (−) the {{ cutoff }} cutoff: green made it, red didn't">{{ cutoff }} Cutoff ({{ a.cut | num }})</th>{% if a.stage == "state" %}<th class="num">Place in {{ r.state }}</th>
+    {% set cutoff = 'Semifinals' if a.stage == "state" else 'National Finals' %}<th class="num" title="Points above (+) or below (−) the {{ cutoff }} cutoff: green made it, red didn't">{{ cutoff }} Cutoff ({{ a.cut | num }} points)</th>{% if a.stage == "state" %}<th class="num">Place in {{ r.state }}</th>
     <th class="num">Points to State Award</th>{% endif %}</tr></thead>
   <tbody>{% for s in a.standings %}
   <tr data-team="{{ s.team.team_number }}"><td>{{ s.label }}</td>{% if a.stage == "state" %}<td class="num">{{ s.intro | num }}</td><td class="num">{{ s.state | num }}</td>{% endif %}

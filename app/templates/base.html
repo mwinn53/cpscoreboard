@@ -6,6 +6,7 @@
   <title>{% block title %}{{ site_title }}{% endblock %}</title>
   <link rel="stylesheet" href="{{ static_url('style.css') }}">
   <script src="{{ static_url('htmx.min.js') }}" defer></script>
+  <script src="{{ static_url('info.js') }}" defer></script>{# (i) help bubbles, on any page (templates/_info.html) #}
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
