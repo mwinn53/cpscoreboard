@@ -26,7 +26,7 @@ operations) and M9 (analysis enhancements).
 | [M6 – History charts](https://github.com/mwinn53/cpscoreboard/milestone/4) | ✅ Live ([#40](https://github.com/mwinn53/cpscoreboard/pull/40), per-image detail [#19](https://github.com/mwinn53/cpscoreboard/issues/19)) | `/teams/{team}`: score, national and state place over time, one round at a time; per-image scores for watched teams |
 | [M7 – Analysis](https://github.com/mwinn53/cpscoreboard/milestone/5) | ✅ Done ([#21](https://github.com/mwinn53/cpscoreboard/issues/21)). Season-end retention live: archive ([#34](https://github.com/mwinn53/cpscoreboard/pull/34)), outage alert and shutdown ([#39](https://github.com/mwinn53/cpscoreboard/pull/39)); Analysis tab ([#58](https://github.com/mwinn53/cpscoreboard/pull/58)): data sets, legacy import, reports with charts and written narrative, season and round comparisons, trickle collection ([#60](https://github.com/mwinn53/cpscoreboard/pull/60); collect after 3¾ hours played and 60 minutes idle or 4 hours idle, Collect all, Cisco Quiz and Packet Tracer, [#61](https://github.com/mwinn53/cpscoreboard/pull/61)) | Analysis for coaches; season-end data retention |
 | [M8 – Season operations & admin polish](https://github.com/mwinn53/cpscoreboard/milestone/9) | 🚧 In progress. Next: archive copy to S3 ([#71](https://github.com/mwinn53/cpscoreboard/issues/71)) in [#97](https://github.com/mwinn53/cpscoreboard/pull/97). Planned: messaging alternative to X ([#53](https://github.com/mwinn53/cpscoreboard/issues/53)), mobile layout ([#70](https://github.com/mwinn53/cpscoreboard/issues/70), parked), X standings images ([#72](https://github.com/mwinn53/cpscoreboard/issues/72)), UX review ([#102](https://github.com/mwinn53/cpscoreboard/issues/102), done; follow-ups: admin safety [#117](https://github.com/mwinn53/cpscoreboard/pull/117), site-wide controls, tabs and error pages [#118](https://github.com/mwinn53/cpscoreboard/pull/118)), SRTC branding and light/dark themes ([#103](https://github.com/mwinn53/cpscoreboard/issues/103)) | Running the season smoothly |
-| [M9 – Analysis evaluation & enhancements](https://github.com/mwinn53/cpscoreboard/milestone/10) | 🚧 In progress. Done: where the points went (points within reach [#76](https://github.com/mwinn53/cpscoreboard/issues/76), strengths and weaknesses [#75](https://github.com/mwinn53/cpscoreboard/issues/75), penalties [#78](https://github.com/mwinn53/cpscoreboard/issues/78)) in [#92](https://github.com/mwinn53/cpscoreboard/pull/92); the R-report evaluation ([#66](https://github.com/mwinn53/cpscoreboard/issues/66)) became the rigor work in [#81](https://github.com/mwinn53/cpscoreboard/issues/81); pace against the top quarter ([#77](https://github.com/mwinn53/cpscoreboard/issues/77)) in [#93](https://github.com/mwinn53/cpscoreboard/pull/93); what it takes to advance, Middle School ([#68](https://github.com/mwinn53/cpscoreboard/issues/68)) in [#94](https://github.com/mwinn53/cpscoreboard/pull/94). interactive charts ([#65](https://github.com/mwinn53/cpscoreboard/issues/65)) in [#95](https://github.com/mwinn53/cpscoreboard/pull/95); coach-chosen comparisons ([#67](https://github.com/mwinn53/cpscoreboard/issues/67)) in [#96](https://github.com/mwinn53/cpscoreboard/pull/96). Next: print or save as PDF ([#69](https://github.com/mwinn53/cpscoreboard/issues/69)) in [#99](https://github.com/mwinn53/cpscoreboard/pull/99); what separated teams ([#80](https://github.com/mwinn53/cpscoreboard/issues/80)) and image order ([#79](https://github.com/mwinn53/cpscoreboard/issues/79)) in [#111](https://github.com/mwinn53/cpscoreboard/pull/111). Planned: AI-written narratives with a cost estimate first ([#64](https://github.com/mwinn53/cpscoreboard/issues/64)), a chatbot for data questions ([#104](https://github.com/mwinn53/cpscoreboard/issues/104)). Also: season reports open until the season ends, the preliminary caution box, and run reports kept when the collected round changes, in [#105](https://github.com/mwinn53/cpscoreboard/pull/105); our teams follow the watchlist through the season, in [#108](https://github.com/mwinn53/cpscoreboard/pull/108); teams that play longer in the next round are collected, in [#109](https://github.com/mwinn53/cpscoreboard/pull/109) and [#110](https://github.com/mwinn53/cpscoreboard/pull/110) | Make the analysis more useful to coaches |
+| [M9 – Analysis evaluation & enhancements](https://github.com/mwinn53/cpscoreboard/milestone/10) | 🚧 In progress. Done: where the points went (points within reach [#76](https://github.com/mwinn53/cpscoreboard/issues/76), strengths and weaknesses [#75](https://github.com/mwinn53/cpscoreboard/issues/75), penalties [#78](https://github.com/mwinn53/cpscoreboard/issues/78)) in [#92](https://github.com/mwinn53/cpscoreboard/pull/92); the R-report evaluation ([#66](https://github.com/mwinn53/cpscoreboard/issues/66)) became the rigor work in [#81](https://github.com/mwinn53/cpscoreboard/issues/81); pace against the top quarter ([#77](https://github.com/mwinn53/cpscoreboard/issues/77)) in [#93](https://github.com/mwinn53/cpscoreboard/pull/93); what it takes to advance, Middle School ([#68](https://github.com/mwinn53/cpscoreboard/issues/68)) in [#94](https://github.com/mwinn53/cpscoreboard/pull/94). interactive charts ([#65](https://github.com/mwinn53/cpscoreboard/issues/65)) in [#95](https://github.com/mwinn53/cpscoreboard/pull/95); coach-chosen comparisons ([#67](https://github.com/mwinn53/cpscoreboard/issues/67)) in [#96](https://github.com/mwinn53/cpscoreboard/pull/96). Next: print or save as PDF ([#69](https://github.com/mwinn53/cpscoreboard/issues/69)) in [#99](https://github.com/mwinn53/cpscoreboard/pull/99); what separated teams ([#80](https://github.com/mwinn53/cpscoreboard/issues/80)) and image order ([#79](https://github.com/mwinn53/cpscoreboard/issues/79)) in [#111](https://github.com/mwinn53/cpscoreboard/pull/111); report navigation and reading ([#115](https://github.com/mwinn53/cpscoreboard/issues/115)) in [#119](https://github.com/mwinn53/cpscoreboard/pull/119). AI-written narratives with a cost estimate first ([#64](https://github.com/mwinn53/cpscoreboard/issues/64)) in [#120](https://github.com/mwinn53/cpscoreboard/pull/120), off until a key is saved and the template stays the default while coaches compare. Planned: a chatbot for data questions ([#104](https://github.com/mwinn53/cpscoreboard/issues/104)). Also: season reports open until the season ends, the preliminary caution box, and run reports kept when the collected round changes, in [#105](https://github.com/mwinn53/cpscoreboard/pull/105); our teams follow the watchlist through the season, in [#108](https://github.com/mwinn53/cpscoreboard/pull/108); teams that play longer in the next round are collected, in [#109](https://github.com/mwinn53/cpscoreboard/pull/109) and [#110](https://github.com/mwinn53/cpscoreboard/pull/110) | Make the analysis more useful to coaches |
 
 Issues labelled [`time-sensitive`](https://github.com/mwinn53/cpscoreboard/labels/time-sensitive)
 have a real-world deadline, such as the scoreboard being taken down after the season.
@@ -85,13 +85,14 @@ have a real-world deadline, such as the scoreboard being taken down after the se
 | `/admin`, `/admin/claim` | Device approval and viewer expiration (admin only); claiming admin with the bootstrap token |
 | `/admin/board` | Board settings (admin only): default view, watchlist, district schools, collection filter, bulk import, logos |
 | `/analysis` | Analysis (coaches and admins): reports by division and season, collection progress (refreshed every 30 s), the throttle, round and Collect all in a closed **Collection controls (admin)** box, divisions to collect (admin), legacy import (admin), compare two reports |
-| `/analysis/reports/{id}` | A round's report: in brief, narrative, charts, our teams, images, what it takes to advance, in-round progress and pace against the top quarter, top teams, the state table, the comparisons, coaches' notes (`/analysis/rounds/{id}` redirects here). `?state=TX` reads it for another state |
+| `/analysis/reports/{id}` | A round's report, our teams first: in brief, our teams, where the points went, what it takes to advance, in-round progress and pace against the top quarter; then the field: the comparisons, scores, play time, states, images, what separated teams, image order, top teams, the state table; coaches' notes. Each section has a link (`#brief`, `#focus`, `#compare`, …) (`/analysis/rounds/{id}` redirects here). `?state=TX` reads it for another state |
 | `/analysis/reports/{id}/charts/{name}?lo=&hi=` | One chart redrawn for an x range (the zoom on the progress chart and the score and play-time distributions) |
 | `/analysis/seasons`, `/analysis/seasons/{season}` | Season over season (participation, percentiles, image families); one season's rounds, with the teams we follow |
 | `POST /analysis/seasons/{season}/state` | Admin: close or reopen a season's report (`open`, `closed`, `auto`) |
 | `POST /analysis/choices` | Save a division's comparisons (any coach): teams to follow, another state, the top N |
+| `POST /analysis/reports/{id}/ai` | Any coach, when AI narratives are on: Claude writes the report's narrative in the background (`?narrative=ai` or `template` picks which one a report shows) |
 | `/analysis/compare?a=&b=` | Any two reports side by side (e.g. preliminary against final, or two rounds) |
-| `/admin/config` | Configuration (admin only): scoreboard address and update interval (fixed or variable), competition start, posting to X and its keys; an (i) help bubble on each section |
+| `/admin/config` | Configuration (admin only): scoreboard address and update interval (fixed or variable), competition start, posting to X and its keys, AI-written narratives (Anthropic key, switch, monthly cap, effort, default, cost estimate, recent generations); an (i) help bubble on each section |
 | `/admin/archive` | Season archive (admin only): one full scoreboard per day, downloadable, and which days are copied to S3 |
 | `/admin/server` | Snapshot and shut down the server (admin only; exists only while the outage alert's criteria are met) |
 | `/brand/left`, `/brand/right` | Header logos (public); placeholders until uploaded on `/admin/board` |
@@ -245,7 +246,7 @@ an approved device; detailed status is at `/api/status`. In dev you can set
 | `AUTH_ENABLED` | `true` | Dev only may set `false` |
 | `ADMIN_BOOTSTRAP_TOKEN` | — | At least 16 characters; unset means nobody can claim admin |
 | `ADMIN_NOTIFY_EMAIL` | — | Where "waiting for approval" emails go |
-| `SECRETS_KEY` | — | Fernet key that encrypts the X keys saved on `/admin/config` (SSM SecureString in production) |
+| `SECRETS_KEY` | — | Fernet key that encrypts the X keys and the Anthropic API key saved on `/admin/config` (SSM SecureString in production) |
 | `DEVICE_LIFETIME_DAYS` | `365` | How long an approval lasts; viewers get the **Set expiration** date instead while one is set |
 | `MAIL_BACKEND` | `auto` | `ses`, `smtp`, `console`, or `auto`: SMTP if `SMTP_HOST` is set, SES in prod, otherwise the console log |
 | `MAIL_FROM` | `noreply@localhost` | Must be on the SES-verified domain in prod |
@@ -415,9 +416,34 @@ across seasons.
   are marked collecting, complete (with the run time) or report run.
 - **Groups:** national (the division), the state (the board's default state), the
   district (district schools plus ours) and our teams (the watchlist).
-- **Report:** "In brief" conclusions, then sections that each pair a narrative with
-  charts. The narrative is written from the numbers, using the R report's hand-written
-  paragraphs as templates, so a statement only appears when the data supports it.
+- **AI-written narratives** (`app/analysis_ai.py`, off by default): with an Anthropic API
+  key saved on /admin/config (encrypted with `SECRETS_KEY`) and the switch on, a coach
+  presses **Write with AI** on a report. Claude (`claude-opus-5-5`, adaptive thinking,
+  effort set on /admin/config) gets the report's numbers, the template narrative as a
+  factual baseline and the coaches' notes as context only, and answers in a fixed JSON
+  shape: the same sections and "In brief" lists. Every number in the answer is checked
+  against the input; a section with one that isn't there keeps the template's text. The
+  result is stored per data set revision with its token counts and cost; a report shows
+  **Template · Written by Claude** to switch, and the template stays the default until
+  the admin changes it. A refusal or an API error keeps the template and is shown on the
+  report. A **monthly spending cap** stops new generations once the month's measured
+  spending plus the average generation would pass it. **Estimate the cost** counts the
+  tokens of every data set's report (`count_tokens`, free) and prices them at $4 / $20
+  per million tokens in / out, assuming 4,000 tokens out until real ones are measured.
+- **Report:** "In brief" conclusions, in two groups of at most 5: **Our teams** (what to
+  act on) and **The field** (only significant results), then sections that each pair a
+  narrative with charts. Our teams' sections come first; a divider marks where the
+  field's start. A contents list (a sticky side column on wide screens, a **Jump to**
+  menu on narrow ones) marks the section in view, each heading has a # link to share,
+  and **Add notes** at the top jumps to the coaches' notes. The narrative is written from
+  the numbers, using the R report's hand-written paragraphs as templates, so a
+  statement only appears when the data supports it. Each paragraph leads with the
+  finding, about 75 characters a line; the sentences with the test details (intervals,
+  p-values, the test's name) are repeated in full under **How we know**, closed on
+  screen and open in print. Full-width charts are drawn no wider than 900 px. Our
+  teams are orange in charts and tables, the state blue, and a highlighted team is
+  stronger than both. The Analysis page names each report with its scores
+  (`CP-14 Semifinal · final`), and its **Collection** column says where collection stands.
   Charts are server-rendered SVG with hover tips and a table view:
   - score by state (box plots, the state highlighted, the national median);
   - where teams landed nationally and in the state (our teams, district teams and

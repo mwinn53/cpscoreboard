@@ -230,7 +230,7 @@ def _report_state(request: Request, store, info, state: str) -> str:
 
 
 @router.get("/reports/{round_id}", response_class=HTMLResponse)
-async def report_page(request: Request, round_id: int, top: int = 25, state: str = "",
+async def report_page(request: Request, round_id: int, top: int = 25, state: str = "", narrative: str = "",
                       me: Device = Depends(require_coach)):
     from .analysis import cached_report
     from .analysis_charts import (advance_legend, compare_strips, follow_legend, progress_legend, round_charts,
@@ -257,13 +257,30 @@ async def report_page(request: Request, round_id: int, top: int = 25, state: str
         status = st if st and st.round_id == info.id else None
     top = top if top in TOP_CHOICES else 25
     others = [r for r in await asyncio.to_thread(store.rounds, info.division) if r.id != info.id]
+    ai = await asyncio.to_thread(_ai_view, request, info, report, narrative)
     return _page(request, "analysis_round.html", me=me, info=info, report=report, charts=charts, context=context,
+                 ai=ai, narrative=ai["narrative"] if ai else None,
                  round_choices=ROUND_CHOICES,
                  legend=team_legend(state), bar_legend=team_legend(state, toggles=False), progress_legend=progress_legend(report),
                  advance_legend=advance_legend(report), status=status, top=top,
                  top_choices=TOP_CHOICES, others=others, notice=request.query_params.get("notice"),
                  home_state=_home_state(request), cmp=cmp, compare_top=COMPARE_TOP, follow_legend=follow_legend(),
                  states=sorted({t.location for t in report.teams if t.location}))
+
+
+def _ai_view(request: Request, info, report, choice: str) -> dict | None:
+    """The AI-written narrative's state on a report (#64): whether there is one, which is shown, who can write it."""
+    from .analysis_ai import merged
+    ai = getattr(request.app.state, "ai", None)
+    if ai is None or report.state != _home_state(request):
+        return None
+    settings = ai.settings
+    gen = ai.latest(info.id, info.revision, report.state)
+    if gen is None and not settings.enabled:
+        return None
+    show = gen is not None and (choice == "ai" or (choice != "template" and settings.default_ai))
+    return {"gen": gen, "show": show, "narrative": merged(report.narrative, gen) if show else None,
+            "can_write": ai.ready(), "running": info.id in ai.running, "error": ai.last_error(info.id)}
 
 
 def _choices(request: Request, division: str):
@@ -442,3 +459,32 @@ async def compare_page(request: Request, a: int, b: int, me: Device = Depends(re
         raise NotAllowed(400, "Pick two different reports.")
     view = await asyncio.to_thread(pair_view, store, ia, ib, _home_state(request))
     return _page(request, "analysis_compare.html", me=me, view=view, division=ia.division)
+
+
+@router.post("/reports/{round_id}/ai", dependencies=[Depends(same_origin)])
+async def report_ai(request: Request, round_id: int, me: Device = Depends(require_coach)):
+    """Have Claude write this report's narrative (#64), in the background: it takes a minute or two."""
+    from .analysis import cached_report
+    store, _ = _state(request)
+    info = await _get_round(store, round_id)
+    ai = request.app.state.ai
+    path = f"/analysis/reports/{round_id}"
+    if round_id in ai.running:
+        return _done(path, "Claude is already writing this narrative; reload in a minute.")
+    if why := await asyncio.to_thread(ai.over_cap):
+        return _done(path, why)
+    ai.running.add(round_id)
+
+    def write():
+        try:
+            ai.generate(cached_report(store, info, _home_state(request)), info)
+        except Exception:
+            log.exception("AI narrative for report %d failed", round_id)
+        finally:
+            ai.running.discard(round_id)
+    tasks = request.app.state.__dict__.setdefault("_ai_tasks", set())
+    task = asyncio.create_task(asyncio.to_thread(write), name=f"ai-narrative-{round_id}")
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
+    log.info("Device %d asked Claude to write report %d's narrative", me.id, round_id)
+    return _done(path + "?narrative=ai", "Claude is writing the narrative. It takes a minute or two; reload to see it.")

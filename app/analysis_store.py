@@ -552,8 +552,9 @@ class AnalysisStore:
 
     def delete_round(self, round_id: int) -> None:
         with self.store.lock, self.store.engine.begin() as conn:
+            from .analysis_ai import ai_narratives   # here: analysis_ai's table, and no import cycle
             for t in (analysis_teams, analysis_images, analysis_timeline, analysis_collected,
-                      analysis_group_overrides):
+                      analysis_group_overrides, ai_narratives):
                 conn.execute(delete(t).where(t.c.round_id == round_id))
             conn.execute(delete(analysis_rounds).where(analysis_rounds.c.id == round_id))
 

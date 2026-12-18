@@ -180,5 +180,81 @@
 </table>
 </div>
 {% endif %}
+{% if ai %}
+<h2 id="ai">AI-written report narratives
+  {% call info("ai-help", "About AI-written narratives") %}
+  Claude ({{ ai_model }}) can write a round report's narrative from the same numbers the template narrative uses,
+  connecting findings across sections. A coach presses <strong>Write with AI</strong> on a report; it takes a minute or
+  two, and is kept for that data set's revision (a new revision needs a new one). Every number in Claude's text is
+  checked against the report's numbers: a section with a number that isn't there keeps the template's text. The
+  template narrative stays the default until you change it below; a report can always switch between the two.
+  <strong>Cost:</strong> each generation is billed to the Anthropic account whose key is saved, at about $4 per million
+  tokens in and $20 per million out. <strong>Estimate the cost</strong> counts the tokens for every data set first
+  (counting is free).
+  {% endcall %}
+</h2>
+<p class="muted">This month: <strong>${{ '%.2f' % ai_spend }}</strong> of a ${{ '%g' % ai_settings.monthly_cap }} cap
+  {%- if ai_average is not none %} · about ${{ '%.3f' % ai_average }} per narrative so far{% endif %}.
+  {% if ai_key_saved %}An API key is saved.{% else %}No API key saved yet.{% endif %}</p>
+<form method="post" action="/admin/config/ai" class="stack compact">
+  <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if ai_settings.enabled }}> Coaches can write narratives with AI</label>
+  <label for="monthly_cap">Monthly spending cap (US dollars)</label>
+  <input id="monthly_cap" name="monthly_cap" type="number" min="0" max="500" step="0.5" value="{{ '%g' % ai_settings.monthly_cap }}">
+  <label for="ai_effort">Effort (more thinking costs more)</label>
+  <select id="ai_effort" name="effort">{% for e in ai_efforts %}<option value="{{ e }}" {{ 'selected' if e == ai_settings.effort }}>{{ e | capitalize }}</option>{% endfor %}</select>
+  <fieldset class="choices">
+    <legend>Reports open with</legend>
+    <label><input type="radio" name="default" value="template" {{ 'checked' if not ai_settings.default_ai }}> The template narrative</label>
+    <label><input type="radio" name="default" value="ai" {{ 'checked' if ai_settings.default_ai }}> The AI-written one, where there is one</label>
+  </fieldset>
+  <button type="submit">Save AI settings</button>
+</form>
+{% if secrets_available %}
+<form method="post" action="/admin/config/ai-key" class="stack compact" autocomplete="off">
+  <label for="ai_key">Anthropic API key {% if ai_key_saved %}<span class="muted">· saved; leave blank to keep it</span>{% endif %}</label>
+  <input id="ai_key" name="key" type="password" autocomplete="new-password" spellcheck="false" placeholder="sk-ant-…">
+  <button type="submit">Save key</button>
+</form>
+{% if ai_key_saved %}
+<form method="post" action="/admin/config/ai-key" class="inline" onsubmit="return confirm('Remove the saved Anthropic API key?')">
+  <input type="hidden" name="clear" value="1"><button type="submit" class="danger">Clear the key</button>
+</form>
+<form method="post" action="/admin/config/ai/estimate" class="inline">
+  <button type="submit">Estimate the cost</button>
+  <span class="muted small">Counts the tokens for every data set's report (free), and prices them at {{ ai_settings.effort }} effort.</span>
+</form>
+{% endif %}
+{% else %}
+<p class="empty">The key can't be saved here: <code>SECRETS_KEY</code> isn't set on the server.</p>
+{% endif %}
+{% if ai_estimate %}
+<div class="table-wrap" id="ai-estimate">
+<table class="board">
+  <caption class="small">Estimated cost per generation: the input counted exactly, the output assumed at 4,000 tokens
+    (thinking included) until real generations are measured.</caption>
+  <thead><tr><th>Report</th><th>Division</th><th class="num">Input tokens</th><th class="num">≈ Cost</th></tr></thead>
+  <tbody>{% for info, n, c in ai_estimate %}
+  <tr><td>{{ info.title }} <span class="muted">· {{ info.status }}</span></td><td>{{ info.division }}</td>
+    <td class="num">{{ '{:,}'.format(n) }}</td><td class="num">${{ '%.3f' % c }}</td></tr>{% endfor %}</tbody>
+  <tfoot><tr><th colspan="2">All {{ ai_estimate | length }}</th><th class="num">{{ '{:,}'.format(ai_estimate | sum(attribute=1)) }}</th>
+    <th class="num">${{ '%.2f' % (ai_estimate | sum(attribute=2)) }}</th></tr></tfoot>
+</table>
+</div>
+{% endif %}
+{% if ai_recent %}
+<h3>Recent generations</h3>
+<div class="table-wrap">
+<table class="board">
+  <thead><tr><th>Time</th><th>Report</th><th>Model</th><th class="num">In</th><th class="num">Out</th><th class="num">Cost</th><th>Result</th></tr></thead>
+  <tbody>{% for g in ai_recent %}
+  <tr><td>{{ g.created_at | local }}</td><td><a href="/analysis/reports/{{ g.round_id }}?narrative=ai">#{{ g.round_id }}</a> <span class="muted small">rev. {{ g.revision }} · {{ g.state }}</span></td>
+    <td>{{ g.model or '–' }} <span class="muted small">{{ g.effort }}</span></td><td class="num">{{ '{:,}'.format(g.input_tokens) }}</td>
+    <td class="num">{{ '{:,}'.format(g.output_tokens) }}</td><td class="num">${{ '%.3f' % g.cost }}</td>
+    <td>{{ g.status }}{% if g.detail %} <span class="muted small">{{ g.detail }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+{% endif %}
+
 <script src="{{ static_url('info.js') }}" defer></script>
 {% endblock %}

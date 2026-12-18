@@ -21,7 +21,7 @@ from pathlib import Path
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
-from . import analysis_store, board_config, branding, devices, posting, store, team_detail  # noqa: F401 (register tables)
+from . import analysis_ai, analysis_store, board_config, branding, devices, posting, store, team_detail  # noqa: F401 (register tables)
 from .store import add_missing_columns, metadata
 
 log = logging.getLogger(__name__)

@@ -1,4 +1,5 @@
-"""Admin page for configuration: the scoreboard address, the season (competition start) and posting to X.
+"""Admin page for configuration: the scoreboard address, the season (competition start), posting to X and
+the AI-written report narratives.
 
 Board settings (/admin/board) is about what the scoreboard shows and collects; this
 page is about how the app runs around it.
@@ -26,7 +27,8 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/config")
 
 
-def _render(request: Request, admin: Device, status_code: int = 200, error: str | None = None) -> HTMLResponse:
+def _render(request: Request, admin: Device, status_code: int = 200, error: str | None = None,
+            **extra) -> HTMLResponse:
     state, settings = request.app.state, request.app.state.settings
     monitor, poster = state.monitor, state.poster
     url = scoreboard_url.effective(state.board, settings.scoreboard_url)
@@ -43,7 +45,17 @@ def _render(request: Request, admin: Device, status_code: int = 200, error: str 
                  secrets_available=poster.box.available,
                  credentials_ok=poster.credentials.get() is not None,
                  recent=poster.recent(), x_paused=poster.paused_since(), poller=state.poller,
-                 poll_min=POLL_MIN, poll_max=POLL_MAX)
+                 poll_min=POLL_MIN, poll_max=POLL_MAX, **_ai_context(state), **extra)
+
+
+def _ai_context(state) -> dict:
+    from .analysis_ai import EFFORTS, MODEL
+    ai = getattr(state, "ai", None)
+    if ai is None:
+        return {"ai": None}
+    recent = ai.recent()
+    return {"ai": ai, "ai_settings": ai.settings, "ai_key_saved": ai.key.saved, "ai_spend": ai.month_spend(),
+            "ai_average": ai.average_cost(), "ai_recent": recent, "ai_efforts": EFFORTS, "ai_model": MODEL}
 
 
 def _done(notice: str, anchor: str = "") -> RedirectResponse:
@@ -194,3 +206,64 @@ async def test_post(request: Request, admin: Device = Depends(require_admin), te
     text = text.strip() or f"Test post from {request.app.state.settings.site_title}."
     status = await poster.send(Post("test", "", text), settings, limits=False)
     return _done(f"Test post: {status}.", "#recent-posts")
+
+
+# --- AI-written report narratives (#64; app/analysis_ai.py) ---
+
+@router.post("/ai", dependencies=[Depends(same_origin)])
+async def ai_settings(request: Request, admin: Device = Depends(require_admin),
+                      enabled: Annotated[str, Form()] = "", monthly_cap: Annotated[str, Form()] = "",
+                      effort: Annotated[str, Form()] = "", default: Annotated[str, Form()] = ""):
+    from .analysis_ai import EFFORTS, AiSettings
+    try:
+        cap = float(monthly_cap)
+    except ValueError:
+        return _render(request, admin, 400, error="The monthly cap must be a number of dollars.")
+    if not 0 <= cap <= 500 or effort not in EFFORTS:
+        return _render(request, admin, 400, error="The cap must be $0–500, and the effort low, medium or high.")
+    s = AiSettings(enabled=enabled == "1", monthly_cap=cap, effort=effort, default_ai=default == "ai")
+    await asyncio.to_thread(s.save, request.app.state.board)
+    log.info("Admin device %d: AI narratives set to %s", admin.id, s)
+    return _done("Saved the AI narrative settings.", "#ai")
+
+
+@router.post("/ai-key", dependencies=[Depends(same_origin)])
+async def ai_key(request: Request, admin: Device = Depends(require_admin), key: Annotated[str, Form()] = "",
+                 clear: Annotated[str, Form()] = ""):
+    ai = request.app.state.ai
+    if not ai.key.box.available:
+        return _render(request, admin, 400, error="SECRETS_KEY isn't set on the server, so keys can't be saved.")
+    if clear:
+        await asyncio.to_thread(ai.key.set, "")
+        log.warning("Admin device %d cleared the Anthropic API key", admin.id)
+        return _done("Cleared the Anthropic API key.", "#ai")
+    if not key.strip():
+        return _done("Nothing to save.", "#ai")
+    await asyncio.to_thread(ai.key.set, key.strip())
+    log.info("Admin device %d saved an Anthropic API key", admin.id)
+    return _done("Saved the Anthropic API key.", "#ai")
+
+
+@router.post("/ai/estimate", response_class=HTMLResponse, dependencies=[Depends(same_origin)])
+async def ai_estimate(request: Request, admin: Device = Depends(require_admin)):
+    """Token counts (free) for every data set's report, read for the home state, and the cost they imply."""
+    import anthropic
+
+    from .analysis import cached_report
+    ai, store = request.app.state.ai, request.app.state.analysis
+    if not ai.key.get():
+        return _render(request, admin, 400, error="Save an Anthropic API key first; counting tokens needs one.")
+    if store is None:
+        return _render(request, admin, 400, error="Analysis is off here.")
+    state = request.app.state.board.default_state or "GA"
+
+    def run():
+        reports = [(cached_report(store, info, state), info) for info in store.rounds()]
+        return ai.estimate(reports)
+    try:
+        rows = await asyncio.to_thread(run)
+    except anthropic.AuthenticationError:
+        return _render(request, admin, 400, error="The Anthropic API key was refused.")
+    except anthropic.APIError as e:
+        return _render(request, admin, 502, error=f"Counting tokens failed: {e}")
+    return _render(request, admin, ai_estimate=rows)

@@ -101,6 +101,8 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         from zoneinfo import ZoneInfo
         poster = Poster(store, board, SecretBox(settings.secrets_key), client, ZoneInfo(settings.display_timezone))
         app.state.poster = poster
+        from .analysis_ai import AiNarratives
+        app.state.ai = AiNarratives(store, board, SecretBox(settings.secrets_key))
         poller = Poller(source, settings.poll_interval, board.collection_filter(), store=store, archive=archive,
                         monitor=monitor, poster=poster)
         poller.restore()
