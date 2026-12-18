@@ -502,8 +502,8 @@ across seasons.
     10–90% chance of the Semifinals if they play the State Round. A chart and a table show
     our teams' ranges; "Hide the projection" turns them off (remembered in the browser).
   - **With the State Round** and **with the Semifinal**, **Above and below the cutoff**
-    shows every team as a dot on the score that counts, with the cutoff line and how
-    many made it.
+    shows every team as a dot on the score that counts, with the cutoff (a bold green line
+    labeled with its points) and how many teams fall below it and proceed.
   - **With the State Round:** the exact combined line, each team's margin to it
     (**Semifinals Cutoff**: green when the team made it, red when it didn't), its place
     in the state and its **Points to State Award**.

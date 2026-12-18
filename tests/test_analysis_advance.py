@@ -118,7 +118,7 @@ def test_the_report_marks_who_made_the_cutoff(site):  # noqa: F811
     store.save(_sample(19, "r2", INTRO))
     info = store.save(_sample(19, "state", [100.0] * 100))
     page = admin.get(f"/analysis/reports/{info.id}").text
-    assert ">Semifinals Cutoff (282)</th>" in page and ">Points to State Award</th>" in page
+    assert ">Semifinals Cutoff (282 points)</th>" in page and "/info.js" in page and ">Points to State Award</th>" in page
     assert '<td class="num made">+78</td>' in page and '<td class="num missed">−42</td>' in page
     assert "To the line" not in page and "To a state award" not in page
 
@@ -136,7 +136,8 @@ def test_the_cutoff_chart_shows_the_whole_field(analysis):
     assert chart.count("<circle") == 100 and "% chance of the Semifinals" in chart
     state = round_report(analysis, analysis.save(_sample(19, "state", [100.0] * 100)), "GA", timeline=False)
     chart = cutoff_chart(state)
-    assert 'class="ref cut"' in chart and "60 made the Semifinals (282)" in chart and "40 below" in chart
+    assert 'class="ref cut"' in chart and "Cutoff: 282 points" in chart and "60 teams proceed to the Semifinals" in chart
+    assert "40 teams below" in chart
     assert f"{HIGH}" in chart and "+78 vs the cutoff" in chart and "−42 vs the cutoff" in chart
     semis = round_report(analysis, analysis.save(_sample(19, "sf", INTRO)), "GA", timeline=False)
-    assert "3 made the National Finals (296)" in cutoff_chart(semis)
+    assert "3 teams proceed to the National Finals" in cutoff_chart(semis)

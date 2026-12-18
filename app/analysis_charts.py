@@ -706,7 +706,7 @@ def cutoff_chart(r: RoundReport, width: int = W) -> str:
     values = [d.value for d in a.pool] + ([a.cut] if a.cut is not None else [])
     tv = ticks(min(values), max(values))
     left, strip = 16, 96
-    pad = 36 if projected else 22
+    pad = 36
     height = TOP + pad + strip + BOTTOM
     y0, y1 = TOP + pad, TOP + pad + strip
     cy = (y0 + y1) / 2
@@ -726,11 +726,13 @@ def cutoff_chart(r: RoundReport, width: int = W) -> str:
         what = "Semifinals" if a.stage == "state" else "National Finals"
         made = sum(1 for d in a.pool if d.value >= a.cut)
         xc = x(a.cut)
-        parts.append(f'<line class="ref cut" x1="{xc:.1f}" x2="{xc:.1f}" y1="{y0 - 18}" y2="{y1}"/>')
-        parts.append(f'<text class="ref-label" x="{xc - 6:.1f}" y="{y0 - 6}" text-anchor="end">'
-                     f'← {len(a.pool) - made} below</text>')
-        parts.append(f'<text class="ref-label" x="{xc + 6:.1f}" y="{y0 - 6}">'
-                     f'{made} made the {what} ({num(a.cut)}) →</text>')
+        parts.append(f'<line class="ref cut" x1="{xc:.1f}" x2="{xc:.1f}" y1="{y0 - 16}" y2="{y1}"/>')
+        parts.append(f'<text class="cut-label" x="{xc:.1f}" y="{y0 - 22}" text-anchor="middle">'
+                     f'Cutoff: {num(a.cut)} points</text>')
+        parts.append(f'<text class="ref-label" x="{xc - 8:.1f}" y="{y0 - 6}" text-anchor="end">'
+                     f'← {len(a.pool) - made} teams below</text>')
+        parts.append(f'<text class="ref-label" x="{xc + 8:.1f}" y="{y0 - 6}">'
+                     f'{made} teams proceed to the {what} →</text>')
     for d in sorted(a.pool, key=lambda d: _ORDER[team_class(d.team, r.state)]):
         t, cls = d.team, team_class(d.team, r.state)
         if projected:
