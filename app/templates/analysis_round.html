@@ -85,6 +85,8 @@
   {% elif ai.can_write %}<form method="post" action="/analysis/reports/{{ info.id }}/ai" class="inline no-print"
       onsubmit="return confirm('Have Claude write this narrative? It takes a minute or two and is billed to the saved Anthropic key.')">
     <button type="submit">{{ 'Rewrite with AI' if ai.gen else 'Write with AI' }}</button></form>{% endif %}
+  {% if ai.missing %}<span class="muted small no-print">To write this narrative with AI,
+    <a href="/admin/config#ai">{{ ai.missing | join(' and ') }} on Configuration</a>.</span>{% endif %}
   {% if ai.error %}<span class="error small no-print">Last try {{ ai.error.created_at | local }}: {{ ai.error.detail }}</span>{% endif %}
   {% if ai.show %}<p class="muted small">Written by Claude ({{ ai.gen.model }}) from this report's numbers,
     {{ ai.gen.created_at | local }}. Every number was checked against the data{% if ai.gen.status == 'partial' %}; sections
@@ -255,12 +257,12 @@
 <table class="board">
   <thead><tr><th>Team</th>{% if a.stage == "state" %}<th class="num">{{ a.intro_label or 'Introductory Round' }}</th>
     <th class="num">State Round</th><th class="num">Combined</th>{% else %}<th class="num">Semifinal</th>{% endif %}
-    <th class="num">To the line ({{ a.cut | num }})</th>{% if a.stage == "state" %}<th class="num">Place in {{ r.state }}</th>
-    <th class="num">To a state award</th>{% endif %}</tr></thead>
+    {% set cutoff = 'Semifinals' if a.stage == "state" else 'National Finals' %}<th class="num" title="Points above (+) or below (−) the {{ cutoff }} cutoff: green made it, red didn't">{{ cutoff }} Cutoff ({{ a.cut | num }})</th>{% if a.stage == "state" %}<th class="num">Place in {{ r.state }}</th>
+    <th class="num">Points to State Award</th>{% endif %}</tr></thead>
   <tbody>{% for s in a.standings %}
   <tr data-team="{{ s.team.team_number }}"><td>{{ s.label }}</td>{% if a.stage == "state" %}<td class="num">{{ s.intro | num }}</td><td class="num">{{ s.state | num }}</td>{% endif %}
     <td class="num">{{ s.total | num }}</td>
-    <td class="num {{ 'rel-up' if s.margin >= 0 else 'rel-down' }}">{{ '0' if s.margin == 0 else s.margin | signed }}</td>
+    <td class="num {{ 'made' if s.margin >= 0 else 'missed' }}">{{ '0' if s.margin == 0 else s.margin | signed }}</td>
     {% if a.stage == "state" %}<td class="num">{{ s.state_place or '–' }}</td>
     <td class="num">{% if s.award_margin is not none %}{{ '0' if s.award_margin == 0 else s.award_margin | signed }}{% else %}–{% endif %}</td>{% endif %}</tr>
   {% endfor %}</tbody>

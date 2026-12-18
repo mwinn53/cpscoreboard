@@ -9,6 +9,7 @@ from app.analysis_advance import model
 from app.analysis_charts import advance_chart, advance_legend
 from app.analysis_store import EMS, FINAL, LEGACY, AnalysisStore, Sample, TeamRow
 from app.store import SnapshotStore
+from test_auth import site  # noqa: F401 (fixture)
 
 T0 = datetime(2026, 11, 15, 12, tzinfo=UTC)
 MS = "Middle School"
@@ -108,3 +109,15 @@ def test_the_national_finals_line_after_the_semifinal(analysis):
     assert {s.team.team_number: s.margin for s in a.standings} == {HIGH: 260 - 296, LOW: 140 - 296}
     assert r.narrative["advance"][0].endswith("the third-highest score was 296.")
     assert r.narrative["advance"][1].startswith("Our teams share a school, so only the best of them can advance")
+
+
+def test_the_report_marks_who_made_the_cutoff(site):  # noqa: F811
+    from test_auth import make_admin
+    admin = make_admin(site)
+    store = admin.app.state.analysis
+    store.save(_sample(19, "r2", INTRO))
+    info = store.save(_sample(19, "state", [100.0] * 100))
+    page = admin.get(f"/analysis/reports/{info.id}").text
+    assert ">Semifinals Cutoff (282)</th>" in page and ">Points to State Award</th>" in page
+    assert '<td class="num made">+78</td>' in page and '<td class="num missed">−42</td>' in page
+    assert "To the line" not in page and "To a state award" not in page

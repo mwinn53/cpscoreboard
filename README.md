@@ -418,7 +418,8 @@ across seasons.
   district (district schools plus ours) and our teams (the watchlist).
 - **AI-written narratives** (`app/analysis_ai.py`, off by default): with an Anthropic API
   key saved on /admin/config (encrypted with `SECRETS_KEY`) and the switch on, a coach
-  presses **Write with AI** on a report. Claude (`claude-opus-5-5`, adaptive thinking,
+  presses **Write with AI** on a report (until both are set, an admin sees there what's
+  missing). Claude (`claude-opus-5-5`, adaptive thinking,
   effort set on /admin/config) gets the report's numbers, the template narrative as a
   factual baseline and the coaches' notes as context only, and answers in a fixed JSON
   shape: the same sections and "In brief" lists. Every number in the answer is checked
@@ -438,7 +439,7 @@ across seasons.
   and **Add notes** at the top jumps to the coaches' notes. The narrative is written from
   the numbers, using the R report's hand-written paragraphs as templates, so a
   statement only appears when the data supports it. Each paragraph leads with the
-  finding, about 75 characters a line; the sentences with the test details (intervals,
+  finding, across the page's width; the sentences with the test details (intervals,
   p-values, the test's name) are repeated in full under **How we know**, closed on
   screen and open in print. Full-width charts are drawn no wider than 900 px. Our
   teams are orange in charts and tables, the state blue, and a highlighted team is
@@ -497,8 +498,9 @@ across seasons.
     has both rounds, it assumes the same scale, a correlation of 0.6 and every team
     returning, and says so: import past seasons to improve it. A chart and a table show
     the ranges; "Hide the projection" turns them off (remembered in the browser).
-  - **With the State Round:** the exact combined line, each team's margin, its place in
-    the state and the gap to a state award.
+  - **With the State Round:** the exact combined line, each team's margin to it
+    (**Semifinals Cutoff**: green when the team made it, red when it didn't), its place
+    in the state and its **Points to State Award**.
   - **With the Semifinal:** the third-highest score (the National Finals line) and each
     team's margin. Other schools' duplicate teams aren't removed (the data can't see
     schools).

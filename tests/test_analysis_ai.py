@@ -116,6 +116,10 @@ def test_coaches_write_and_switch_narratives(site, monkeypatch):  # noqa: F811
     ai = admin.app.state.ai
     page = admin.get("/admin/config").text
     assert 'id="ai"' in page and "No API key saved yet." in page
+    info0 = admin.app.state.analysis.save(_synthetic())
+    hint = admin.get(f"/analysis/reports/{info0.id}").text   # admins are told what's missing
+    assert "Coaches can write narratives with AI&#34; and save an Anthropic API key on Configuration" in hint \
+        or "Coaches can write narratives with AI\" and save an Anthropic API key on Configuration" in hint
     assert admin.post("/admin/config/ai-key", data={"key": "sk-ant-x"}).status_code == 400   # no SECRETS_KEY
     ai.key.box = SecretBox(Fernet.generate_key().decode())
     assert admin.post("/admin/config/ai-key", data={"key": " sk-ant-x "}).status_code == 303 and ai.key.get() == "sk-ant-x"
