@@ -261,6 +261,9 @@ svg.chart .whisker { stroke: var(--muted); stroke-width: 1; }
 svg.chart .ci { stroke: var(--text); stroke-width: 1.5; }
 svg.chart .ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
 svg.chart .ref-label, svg.chart .point-label { fill: var(--muted); font-size: 11px; }
+/* Cutoff chart: the teams in the hunt after the Introductory Round; the line is drawn solid, not dashed. */
+svg.chart .hunt { fill: var(--s1); fill-opacity: 0.08; stroke: var(--s1); stroke-opacity: 0.35; stroke-dasharray: 3 3; }
+svg.chart .ref.cut { stroke: var(--text); stroke-dasharray: none; }
 svg.chart .point-label { fill: var(--text); font-weight: 600; }
 svg.chart .hit { fill: transparent; }
 svg.chart .hit.hover { fill: var(--muted); fill-opacity: 0.08; }

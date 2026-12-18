@@ -496,8 +496,14 @@ across seasons.
     seasons' State Rounds shuffled the round before (Spearman correlation), on the scale
     and with the share of returning teams those seasons showed. With no past season that
     has both rounds, it assumes the same scale, a correlation of 0.6 and every team
-    returning, and says so: import past seasons to improve it. A chart and a table show
-    the ranges; "Hide the projection" turns them off (remembered in the browser).
+    returning, and says so: import past seasons to improve it. **Who is in the hunt**
+    shows every team as a dot on its Introductory Round score (gray nationally, blue in
+    the state, filled for the district, orange for ours) and shades the teams with a
+    10–90% chance of the Semifinals if they play the State Round. A chart and a table show
+    our teams' ranges; "Hide the projection" turns them off (remembered in the browser).
+  - **With the State Round** and **with the Semifinal**, **Above and below the cutoff**
+    shows every team as a dot on the score that counts, with the cutoff line and how
+    many made it.
   - **With the State Round:** the exact combined line, each team's margin to it
     (**Semifinals Cutoff**: green when the team made it, red when it didn't), its place
     in the state and its **Points to State Award**.
