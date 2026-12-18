@@ -148,6 +148,8 @@ a.button.primary { background: var(--accent); border-color: var(--accent); color
 button.link { border: none; background: none; padding: 0; color: var(--accent); text-decoration: underline; }
 
 .devices td { vertical-align: top; white-space: normal; }
+/* Email and its admin/coach/you badges on one line; the label box wraps below. Expires: date, then time. */
+.devices .who-line, .devices .expires { white-space: nowrap; }
 .devices .actions { white-space: nowrap; text-align: right; }
 .devices .actions button { padding: 4px 10px; font-size: 12px; margin-left: 4px; min-height: 28px; }
 .label-form { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
