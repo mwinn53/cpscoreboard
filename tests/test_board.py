@@ -307,7 +307,8 @@ def test_dropdowns_have_headings_and_the_page_has_the_title(site):  # noqa: F811
     page = admin.get("/").text
     for heading in ("Search", "Division", "State", "Rows"):
         assert f'<label class="field"><span>{heading}</span>' in page
-    assert "<title>EMS CyberPatriot Next Generation Scorebot</title>" in page
+    assert "<title>Scoreboard · EMS CyberPatriot Next Generation Scorebot</title>" in page
+    assert '<h1 class="sr-only">Scoreboard</h1>' in page
     assert re.search(r"\((\w{3} \d+, \d{4} \d+:\d\d:\d\d [AP]M E[SD]T)\)", page)
     assert any("EMS CyberPatriot Next Generation Scorebot" in subject for _, subject, _ in site.mailer.sent)
 
@@ -351,7 +352,8 @@ def test_placement_order_and_trend_slots(site):  # noqa: F811
 def test_logo_links(site):  # noqa: F811
     admin = make_admin(site)
     page = admin.get("/").text
-    assert 'href="https://scoreboard.uscyberpatriot.org/" target="_blank" rel="noopener"' in page
+    assert '<a class="logo-link" href="/" title="Scoreboard">' in page  # the left logo goes home
+    assert 'href="https://scoreboard.uscyberpatriot.org/" target="_blank" rel="noopener">CyberPatriot scoreboard</a>' in page
     assert 'alt="School logo"' in page and "logo-link logo-right" not in page  # no link yet
 
     assert admin.post("/admin/board/logo-link", data={"url": "javascript:alert(1)"}).status_code == 400

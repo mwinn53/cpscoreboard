@@ -91,7 +91,6 @@ table.board { border-collapse: collapse; width: 100%; white-space: nowrap; }
 .board .alias { font-weight: 400; color: var(--muted); margin-left: 4px; }
 .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin: 8px 0 12px; }
 .check-grid label { display: flex; gap: 6px; align-items: center; }
-.subnav { display: flex; gap: 16px; margin-bottom: 8px; }
 textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace; }
 .board tr.watched td { background: var(--watch-bg); }
 .warn { color: var(--warn); font-weight: 600; }
@@ -107,8 +106,8 @@ textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace;
 
 /* --- Navigation, forms, registration and admin pages --- */
 h1 { font-size: 20px; margin: 20px 0 8px; }
-.nav { margin-left: auto; display: flex; gap: 14px; align-items: center; }
-.nav a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.nav .who { margin-left: 10px; }
 a { color: var(--accent); }
 .small { font-size: 12px; }
 .mono { font-family: ui-monospace, Consolas, monospace; }
@@ -134,7 +133,7 @@ button {
   font: inherit; cursor: pointer; padding: 7px 14px; border-radius: 6px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
 }
-.stack button, button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.stack > button, button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
 button.danger { color: var(--error); }
 a.button { display: inline-block; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); text-decoration: none; }
@@ -150,9 +149,9 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 
 .devices td { vertical-align: top; white-space: normal; }
 .devices .actions { white-space: nowrap; text-align: right; }
-.devices .actions button { padding: 4px 10px; font-size: 12px; margin-left: 4px; }
+.devices .actions button { padding: 4px 10px; font-size: 12px; margin-left: 4px; min-height: 28px; }
 .label-form { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
-.label-form input { padding: 3px 6px; font-size: 12px; width: 12em; }
+.label-form input { padding: 3px 6px; font-size: 12px; width: 12em; min-height: 26px; }
 @media (max-width: 700px) { .topbar .filters { margin-left: 0; width: 100%; } }
 
 /* Team history charts (app/charts.py). One series per chart: no legend, the title names it. */
@@ -222,9 +221,12 @@ svg.spark .end { fill: var(--series-1); }
 .charts.scoring { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
 .charts.scoring + .table-wrap { margin-top: 16px; }
 .info { position: relative; display: inline-block; vertical-align: middle; }
-.info-btn { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1.5px solid var(--accent);
-  background: none; color: var(--accent); font: italic 700 12px/15px Georgia, serif; cursor: pointer; margin-left: 4px; }
-.info-btn:hover, .info-btn[aria-expanded="true"] { background: var(--accent); color: var(--bg); }
+/* A 24 px target (WCAG 2.2) drawn as an 18 px ring; filled only while its bubble is open or hovered, the same everywhere. */
+button.info-btn { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; margin-left: 2px;
+  background: radial-gradient(circle, transparent 0 7.5px, var(--accent) 7.5px 9px, transparent 9px);
+  color: var(--accent); font: italic 700 12px/24px Georgia, serif; font-weight: 700; cursor: pointer; vertical-align: middle; }
+button.info-btn:hover, button.info-btn[aria-expanded="true"] {
+  background: radial-gradient(circle, var(--accent) 0 9px, transparent 9px); color: var(--bg); }
 .info-bubble { position: absolute; left: -8px; top: calc(100% + 8px); z-index: 10; width: min(360px, 80vw);
   padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); font-size: 13px; font-weight: normal; line-height: 1.45; }
@@ -313,7 +315,7 @@ svg.chart .key-mark.s1 { fill: var(--s1); } svg.chart .key-mark.s2 { fill: var(-
 svg.chart .key-mark.s4 { fill: var(--s4); } svg.chart .key-mark.s5 { fill: var(--s5); } svg.chart .key-mark.s6 { fill: var(--s6); }
 svg.chart .key-mark.s7 { fill: var(--s7); } svg.chart .key-mark.s8 { fill: var(--s8); }
 @media (max-width: 700px) { .charts.pair { grid-template-columns: 1fr; } }
-.cisco { color: var(--s1); font-weight: 700; }
+.cisco { color: var(--accent); font-weight: 700; }  /* 5.6:1 on the watched rows' yellow, 5.3:1 in dark */
 svg.chart .box.few { opacity: 0.45; }
 
 /* Where the points went: per-team cards, and cells far from a team's overall result */
@@ -392,3 +394,42 @@ details.choices .row { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; ali
 /* The board's "Not updating" notice (static/board.js) stays in view while scrolling the board. */
 #board-stale { position: sticky; top: 0; z-index: 5; margin: 8px 0; font-weight: 600; }
 #board-stale[hidden] { display: none; }
+#board-stale.ok { border-color: var(--up); background: var(--surface); }
+
+/* --- Site-wide parts (#116): one look for form controls, tabs, and the skip link --- */
+:root { color-scheme: light dark; }  /* native parts (date pickers, scrollbars, file buttons) follow the theme */
+@media print { :root { color-scheme: light; } }
+/* :where() keeps these at zero specificity, so any page's own rule for a control still wins. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"]), select, textarea) {
+  font: inherit; padding: 6px 8px; min-height: 32px; max-width: 100%;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
+}
+:where(select) { padding-right: 4px; }
+:where(textarea) { font-family: ui-monospace, Consolas, monospace; }
+:where(input, select, textarea, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:where(input[type="number"]) { width: 8em; }
+:where(input[type="checkbox"], input[type="radio"]) { width: 18px; height: 18px; margin: 3px; accent-color: var(--accent); vertical-align: middle; }
+input[type="file"] { font: inherit; max-width: 100%; }
+input[type="file"]::file-selector-button { font: inherit; margin-right: 10px; padding: 6px 12px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+/* Compact admin forms: fields sized to what they hold, not the page width. */
+.stack.compact > :where(input, select) { align-self: flex-start; width: min(32em, 100%); }
+.stack.compact > input[type="number"] { width: 8em; }
+.stack.compact > input[type="file"] { width: auto; }
+/* An inline form on its own line: label, field and button on one baseline, wrapping on a phone. */
+main > form.inline, .card > form.inline, details > form.inline, .collect-controls > form.inline {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }
+main > form.inline > label, details > form.inline > label, .collect-controls > form.inline > label {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; }
+.collect-controls form.throttle { margin-top: 12px; }
+/* Header tabs and the admin sub-menu share one look; the current page is marked with aria-current. */
+a.tab { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 10px; border-radius: 6px;
+  color: var(--muted); font-weight: 600; text-decoration: none; }
+a.tab:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+a.tab[aria-current="page"] { color: var(--text); background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 -2px 0 var(--accent); }
+.subnav { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.skip-link { position: absolute; left: 8px; top: -100px; z-index: 20; padding: 8px 14px; border-radius: 6px;
+  background: var(--accent); color: var(--bg); font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 8px; }
+main:focus { outline: none; }

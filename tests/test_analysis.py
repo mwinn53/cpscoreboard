@@ -425,6 +425,7 @@ def test_collection_panel_and_throttle(site):  # noqa: F811
     assert "Collection is paused" in admin.get("/analysis/partials/collection?division=Middle+School").text
     home = admin.get("/analysis?division=Middle+School").text
     assert "Collect all Middle School teams now" in home and "including teams still" in home
+    assert home.index("<summary>Collection controls (admin)</summary>") < home.index("Collect all Middle School")
     r = admin.post("/analysis/collect-all", data={"division": "Middle School"}, headers={"HX-Request": "true"})
     assert r.status_code == 200 and "Collecting all teams now" in r.text and "Middle School" in c.forced
     assert admin.post("/analysis/collect-all", data={"division": "Open"}).status_code == 400

@@ -2,7 +2,8 @@
    resets the slider mid-drag or closes a help bubble. Both post back the refreshed status into #collection. #}
 {% from "_info.html" import info %}
 {% if collector and me.is_admin and division in configured %}
-<div class="collect-controls">
+<details class="admin-box collect-controls">
+  <summary>Collection controls (admin)</summary>
   <form method="post" action="/analysis/throttle" class="throttle" hx-post="/analysis/throttle" hx-target="#collection"
         hx-trigger="change from:#concurrency">
     <input type="hidden" name="division" value="{{ division }}">
@@ -22,7 +23,7 @@
       <option value="" {{ 'selected' if not collector.round_key() }}>From the image names</option>
       {% for key, label in round_choices %}<option value="{{ key }}" {{ 'selected' if key == collector.round_key() }}>{{ label }}</option>{% endfor %}
     </select>
-    <button type="submit" class="primary">Set</button>
+    <button type="submit">Set</button>
     {% call info("round-help", "About the round") %}
     The season comes from the image names (<code>…_cp19_…</code>), but the round can't be trusted from them: CP-19
     Round 1 used <code>…_intro_r2_…</code> images. Set the round here at the start of each round. Setting it also moves
@@ -36,7 +37,7 @@
                        ~ (' That is ' ~ left ~ ' team' ~ ('s' if left != 1 else '') ~ ', two requests each' if left else '')
                        ~ (', about ' ~ mins ~ ' minutes at the current throttle.' if mins else '.') }}">
     <input type="hidden" name="division" value="{{ division }}">
-    <button type="submit" class="primary">Collect all {{ division }} teams now</button>
+    <button type="submit">Collect all {{ division }} teams now</button>
     {% call info("collect-all-help", "About Collect all") %}
     Fetches every {{ division }} team that has played and isn't collected yet, <strong>including teams still
     playing</strong>, instead of waiting for each to finish (3¾ hours played and 60 minutes idle, or 4 hours idle). It
@@ -46,5 +47,5 @@
     Best used once a round is over.
     {% endcall %}
   </form>
-</div>
+</details>
 {% endif %}

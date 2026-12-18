@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}Scoreboard · {{ site_title }}{% endblock %}
 {% block header_tools %}
 <form id="filters" class="filters" method="get" action="/"
       hx-get="/partials/board" hx-target="#board"
@@ -25,8 +26,7 @@
 </form>
 {% endblock %}
 {% block content %}
-
-
+<h1 class="sr-only">Scoreboard</h1>
 <p id="board-stale" class="caution" role="status" aria-live="polite" hidden></p>
 <div id="board" hx-get="/partials/board" hx-trigger="refresh, every {{ refresh }}s" hx-include="#filters"
      data-refresh="{{ refresh }}">
