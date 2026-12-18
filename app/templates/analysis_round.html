@@ -9,7 +9,7 @@
 <section class="chart-card {{ cls }}"><h3>{{ title }}</h3>{{ extra | safe }}{{ chart | safe }}</section>{% endif %}{% endmacro %}
 {% block content %}
 {% set r = report %}
-{% set n = r.narrative %}
+{% set n = narrative or r.narrative %}{# narrative: the AI-written one with the template's sections it kept (#64) #}
 <p class="small crumbs"><a href="/analysis?division={{ info.division | urlencode }}">← Analysis</a> ·
   <a href="/analysis/seasons/{{ info.season }}?division={{ info.division | urlencode }}">CP-{{ info.season }} season</a></p>
 <h1>{{ info.title }} <span class="muted">· {{ info.division }}</span></h1>
@@ -76,6 +76,21 @@
 <nav class="toc toc-side no-print" aria-label="Report contents">{{ toc_list() }}</nav>
 <div class="report-body">
 <details class="toc toc-jump no-print"><summary>Jump to</summary><nav aria-label="Report contents (menu)">{{ toc_list() }}</nav></details>
+{% if ai %}
+<div class="ai-bar">
+  {% if ai.gen %}<span class="no-print">Narrative:
+    <a href="?narrative=template"{% if not ai.show %} aria-current="true"{% endif %}>Template</a> ·
+    <a href="?narrative=ai"{% if ai.show %} aria-current="true"{% endif %}>Written by Claude</a></span>{% endif %}
+  {% if ai.running %}<span class="muted no-print" role="status">Claude is writing the narrative; reload in a minute.</span>
+  {% elif ai.can_write %}<form method="post" action="/analysis/reports/{{ info.id }}/ai" class="inline no-print"
+      onsubmit="return confirm('Have Claude write this narrative? It takes a minute or two and is billed to the saved Anthropic key.')">
+    <button type="submit">{{ 'Rewrite with AI' if ai.gen else 'Write with AI' }}</button></form>{% endif %}
+  {% if ai.error %}<span class="error small no-print">Last try {{ ai.error.created_at | local }}: {{ ai.error.detail }}</span>{% endif %}
+  {% if ai.show %}<p class="muted small">Written by Claude ({{ ai.gen.model }}) from this report's numbers,
+    {{ ai.gen.created_at | local }}. Every number was checked against the data{% if ai.gen.status == 'partial' %}; sections
+    with one that didn't check keep the template's text{% endif %}. Charts and tables are unchanged.</p>{% endif %}
+</div>
+{% endif %}
 <h2 id="brief">In brief</h2>
 {% if n.summary_ours %}<h3>Our teams</h3>
 <ul class="findings">{% for f in n.summary_ours %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}

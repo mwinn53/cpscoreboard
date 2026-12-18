@@ -473,3 +473,8 @@ details.how > p { margin: 6px 0 0; color: var(--muted); }
 .board tr.picked > td { background: color-mix(in srgb, var(--s2) 34%, transparent); font-weight: 600; }
 .board tr.picked > td:first-child { box-shadow: inset 4px 0 0 var(--s2); }
 @media print { .report-layout { display: block; } details.how > summary { display: none; } }
+
+/* AI-written narrative (#64): which narrative is shown, and the button to write one */
+.ai-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 12px 0 0; max-width: 75ch; }
+.ai-bar a[aria-current="true"] { font-weight: 600; color: var(--text); text-decoration: none; }
+.ai-bar p { flex-basis: 100%; margin: 0; }
