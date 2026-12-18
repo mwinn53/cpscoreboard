@@ -16,11 +16,14 @@ import hmac
 import logging
 import time
 from datetime import date, datetime, time as dtime
+from http import HTTPStatus
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .geo import ATTRIBUTION
 from .devices import (APPROVED, PENDING, REVOKED, CodeCheck, Device, DeviceStore, LastAdmin, RateLimited,
@@ -61,6 +64,30 @@ async def not_allowed_handler(request: Request, exc: NotAllowed) -> Response:
         return templates.TemplateResponse(request, "message.html", {"title": "Not allowed", "message": exc.message},
                                           status_code=exc.status)
     return JSONResponse({"detail": exc.message}, status_code=exc.status)
+
+
+_ERROR_TITLES = {400: "That didn't work", 403: "Not allowed", 404: "Page not found", 405: "Not available",
+                 409: "That didn't work"}
+
+
+async def http_error_handler(request: Request, exc: StarletteHTTPException) -> Response:
+    """Pages get the site's message page with a way back; the API, partials and htmx requests keep JSON."""
+    if not _is_page(request) or request.headers.get("HX-Request") or exc.status_code < 400:
+        return await http_exception_handler(request, exc)
+    detail = exc.detail if isinstance(exc.detail, str) else ""
+    path = request.url.path
+    if exc.status_code == 404 and path.startswith("/teams/"):
+        team = path.removeprefix("/teams/").split("/")[0]
+        message = (f"There's no team {team} on the board. Check the number; team numbers look like 19-1515. "
+                   "You can also search for the team on the scoreboard.")
+    elif exc.status_code == 404 and detail in ("", "Not Found"):
+        message = "There's nothing at this address. Check the link, or start again from the scoreboard."
+    else:
+        message = detail if detail and detail != HTTPStatus(exc.status_code).phrase else (
+            f"The server couldn't do that ({exc.status_code} {HTTPStatus(exc.status_code).phrase}).")
+    title = _ERROR_TITLES.get(exc.status_code, HTTPStatus(exc.status_code).phrase if exc.status_code < 500 else "Server error")
+    return templates.TemplateResponse(request, "message.html", {"title": title, "message": message},
+                                      status_code=exc.status_code, headers=getattr(exc, "headers", None))
 
 
 def _devices(request: Request) -> DeviceStore:

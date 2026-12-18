@@ -145,7 +145,7 @@
   <h3>{{ label }} <span class="muted small">({{ 'top left' if slot == 'left' else 'top right' }})</span></h3>
   <div class="logo-current">Current: <img class="logo" src="{{ logos[slot] }}" alt="Current {{ label }}"></div>
   {% if slot == 'left' %}
-  <p class="muted small">Links to the <a href="{{ logo_links.left }}" target="_blank" rel="noopener">CyberPatriot scoreboard</a>.</p>
+  <p class="muted small">Links to the scoreboard (home). The footer links to the <a href="{{ logo_links.left }}" target="_blank" rel="noopener">CyberPatriot scoreboard</a>.</p>
   {% else %}
   <form method="post" action="/admin/board/logo-link" class="inline">
     <label class="small">Link (optional)

@@ -25,7 +25,7 @@ operations) and M9 (analysis enhancements).
 | [M5 – X notifier](https://github.com/mwinn53/cpscoreboard/milestone/3) | ✅ Built ([#17](https://github.com/mwinn53/cpscoreboard/issues/17)); dry run until X keys are saved | Posts about watched teams to X (or the log), set up on `/admin/config` |
 | [M6 – History charts](https://github.com/mwinn53/cpscoreboard/milestone/4) | ✅ Live ([#40](https://github.com/mwinn53/cpscoreboard/pull/40), per-image detail [#19](https://github.com/mwinn53/cpscoreboard/issues/19)) | `/teams/{team}`: score, national and state place over time, one round at a time; per-image scores for watched teams |
 | [M7 – Analysis](https://github.com/mwinn53/cpscoreboard/milestone/5) | ✅ Done ([#21](https://github.com/mwinn53/cpscoreboard/issues/21)). Season-end retention live: archive ([#34](https://github.com/mwinn53/cpscoreboard/pull/34)), outage alert and shutdown ([#39](https://github.com/mwinn53/cpscoreboard/pull/39)); Analysis tab ([#58](https://github.com/mwinn53/cpscoreboard/pull/58)): data sets, legacy import, reports with charts and written narrative, season and round comparisons, trickle collection ([#60](https://github.com/mwinn53/cpscoreboard/pull/60); collect after 3¾ hours played and 60 minutes idle or 4 hours idle, Collect all, Cisco Quiz and Packet Tracer, [#61](https://github.com/mwinn53/cpscoreboard/pull/61)) | Analysis for coaches; season-end data retention |
-| [M8 – Season operations & admin polish](https://github.com/mwinn53/cpscoreboard/milestone/9) | 🚧 In progress. Next: archive copy to S3 ([#71](https://github.com/mwinn53/cpscoreboard/issues/71)) in [#97](https://github.com/mwinn53/cpscoreboard/pull/97). Planned: messaging alternative to X ([#53](https://github.com/mwinn53/cpscoreboard/issues/53)), mobile layout ([#70](https://github.com/mwinn53/cpscoreboard/issues/70), parked), X standings images ([#72](https://github.com/mwinn53/cpscoreboard/issues/72)), UX review ([#102](https://github.com/mwinn53/cpscoreboard/issues/102)), SRTC branding and light/dark themes ([#103](https://github.com/mwinn53/cpscoreboard/issues/103)) | Running the season smoothly |
+| [M8 – Season operations & admin polish](https://github.com/mwinn53/cpscoreboard/milestone/9) | 🚧 In progress. Next: archive copy to S3 ([#71](https://github.com/mwinn53/cpscoreboard/issues/71)) in [#97](https://github.com/mwinn53/cpscoreboard/pull/97). Planned: messaging alternative to X ([#53](https://github.com/mwinn53/cpscoreboard/issues/53)), mobile layout ([#70](https://github.com/mwinn53/cpscoreboard/issues/70), parked), X standings images ([#72](https://github.com/mwinn53/cpscoreboard/issues/72)), UX review ([#102](https://github.com/mwinn53/cpscoreboard/issues/102), done; follow-ups: admin safety [#117](https://github.com/mwinn53/cpscoreboard/pull/117), site-wide controls, tabs and error pages [#118](https://github.com/mwinn53/cpscoreboard/pull/118)), SRTC branding and light/dark themes ([#103](https://github.com/mwinn53/cpscoreboard/issues/103)) | Running the season smoothly |
 | [M9 – Analysis evaluation & enhancements](https://github.com/mwinn53/cpscoreboard/milestone/10) | 🚧 In progress. Done: where the points went (points within reach [#76](https://github.com/mwinn53/cpscoreboard/issues/76), strengths and weaknesses [#75](https://github.com/mwinn53/cpscoreboard/issues/75), penalties [#78](https://github.com/mwinn53/cpscoreboard/issues/78)) in [#92](https://github.com/mwinn53/cpscoreboard/pull/92); the R-report evaluation ([#66](https://github.com/mwinn53/cpscoreboard/issues/66)) became the rigor work in [#81](https://github.com/mwinn53/cpscoreboard/issues/81); pace against the top quarter ([#77](https://github.com/mwinn53/cpscoreboard/issues/77)) in [#93](https://github.com/mwinn53/cpscoreboard/pull/93); what it takes to advance, Middle School ([#68](https://github.com/mwinn53/cpscoreboard/issues/68)) in [#94](https://github.com/mwinn53/cpscoreboard/pull/94). interactive charts ([#65](https://github.com/mwinn53/cpscoreboard/issues/65)) in [#95](https://github.com/mwinn53/cpscoreboard/pull/95); coach-chosen comparisons ([#67](https://github.com/mwinn53/cpscoreboard/issues/67)) in [#96](https://github.com/mwinn53/cpscoreboard/pull/96). Next: print or save as PDF ([#69](https://github.com/mwinn53/cpscoreboard/issues/69)) in [#99](https://github.com/mwinn53/cpscoreboard/pull/99); what separated teams ([#80](https://github.com/mwinn53/cpscoreboard/issues/80)) and image order ([#79](https://github.com/mwinn53/cpscoreboard/issues/79)) in [#111](https://github.com/mwinn53/cpscoreboard/pull/111). Planned: AI-written narratives with a cost estimate first ([#64](https://github.com/mwinn53/cpscoreboard/issues/64)), a chatbot for data questions ([#104](https://github.com/mwinn53/cpscoreboard/issues/104)). Also: season reports open until the season ends, the preliminary caution box, and run reports kept when the collected round changes, in [#105](https://github.com/mwinn53/cpscoreboard/pull/105); our teams follow the watchlist through the season, in [#108](https://github.com/mwinn53/cpscoreboard/pull/108); teams that play longer in the next round are collected, in [#109](https://github.com/mwinn53/cpscoreboard/pull/109) and [#110](https://github.com/mwinn53/cpscoreboard/pull/110) | Make the analysis more useful to coaches |
 
 Issues labelled [`time-sensitive`](https://github.com/mwinn53/cpscoreboard/labels/time-sensitive)
@@ -84,7 +84,7 @@ have a real-world deadline, such as the scoreboard being taken down after the se
 | `/register`, `/verify`, `/pending` | Registration: email → code → waiting for approval (public) |
 | `/admin`, `/admin/claim` | Device approval and viewer expiration (admin only); claiming admin with the bootstrap token |
 | `/admin/board` | Board settings (admin only): default view, watchlist, district schools, collection filter, bulk import, logos |
-| `/analysis` | Analysis (coaches and admins): reports by division and season, collection progress (refreshed every 30 s), the throttle, Collect all and divisions to collect (admin), legacy import (admin), compare two reports |
+| `/analysis` | Analysis (coaches and admins): reports by division and season, collection progress (refreshed every 30 s), the throttle, round and Collect all in a closed **Collection controls (admin)** box, divisions to collect (admin), legacy import (admin), compare two reports |
 | `/analysis/reports/{id}` | A round's report: in brief, narrative, charts, our teams, images, what it takes to advance, in-round progress and pace against the top quarter, top teams, the state table, the comparisons, coaches' notes (`/analysis/rounds/{id}` redirects here). `?state=TX` reads it for another state |
 | `/analysis/reports/{id}/charts/{name}?lo=&hi=` | One chart redrawn for an x range (the zoom on the progress chart and the score and play-time distributions) |
 | `/analysis/seasons`, `/analysis/seasons/{season}` | Season over season (participation, percentiles, image families); one season's rounds, with the teams we follow |
@@ -97,6 +97,8 @@ have a real-world deadline, such as the scoreboard being taken down after the se
 | `/brand/left`, `/brand/right` | Header logos (public); placeholders until uploaded on `/admin/board` |
 | `/healthz` | Public health check for Docker and the deploy; returns only `{"status": "ok"}` |
 | `/api/docs` | Interactive API docs (dev only) |
+
+A wrong address shows the site's message page with a link back to the scoreboard (for `/teams/{team}`, a hint to check the number); `/api/` and `/partials/` addresses and htmx requests still get JSON errors.
 
 Everything except `/healthz`, the registration pages and `/static` requires an
 approved device (see [Access control](#access-control)).
@@ -145,9 +147,18 @@ approved device (see [Access control](#access-control)).
 - **Live updates:** the board refreshes on every change (via `/events`) and every polling
   interval. Times are shown in `DISPLAY_TIMEZONE`. "Data as of" keeps counting in the browser,
   and if refreshes stop arriving (2½ polling intervals, or a failed request), a **Not updating**
-  notice stays in view above the board until the next one succeeds.
-- **Logos:** a square logo sits at each end of the header. Each can link somewhere:
-  the CyberPatriot logo links to the public scoreboard, and the school logo's link is optional.
+  notice stays in view above the board until the next one succeeds, then says **Updating again**
+  once. The notice is a polite live region, so screen readers hear those two changes and not
+  every refresh.
+- **Navigation:** the header has tabs for Scoreboard, Analysis (coaches and admins) and
+  Admin (admins), with the current one marked (`aria-current`); the admin pages have a
+  sub-menu of the same tabs. A **Skip to content** link is the first stop for the keyboard.
+- **Forms:** every input, select, text area and file picker shares one style, and follows
+  the light or dark theme (`color-scheme`). Each area has one main (solid) button, and the
+  (i) help buttons are 24 px targets.
+- **Logos:** a square logo sits at each end of the header. The CyberPatriot logo (left) goes
+  to the scoreboard, like the title; the footer links to the public CyberPatriot scoreboard.
+  The school logo's link is optional.
 
 ## Configuration
 

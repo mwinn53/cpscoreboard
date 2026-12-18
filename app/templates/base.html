@@ -8,24 +8,28 @@
   <script src="{{ static_url('htmx.min.js') }}" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
-    <a class="logo-link" href="{{ logo_links.left }}" target="_blank" rel="noopener" title="CyberPatriot scoreboard">
-      <img class="logo" src="{{ logos.left }}" alt="CyberPatriot logo" width="48" height="48"></a>
+    <a class="logo-link" href="/" title="Scoreboard">
+      <img class="logo" src="{{ logos.left }}" alt="Scoreboard home" width="48" height="48"></a>
     <a class="brand" href="/">{{ site_title }}</a>
     {% block header_tools %}{% endblock %}
     {% if app_env == 'dev' %}<span class="badge badge-dev">dev · {{ scrape_mode }}{% if not auth_enabled %} · no auth{% endif %}</span>{% endif %}
     {% if viewer %}
-    <nav class="nav">
-      {% if viewer.can_analyze %}<a href="/analysis">Analysis</a>{% endif %}
-      {% if viewer.is_admin %}<a href="/admin">Admin</a>{% endif %}
-      <span class="muted" title="Signed in on this browser">{{ viewer.name }}</span>
+    {% set path = request.url.path %}
+    {% set tabs = [('/', 'Scoreboard', path == '/' or path.startswith('/teams/'))] %}
+    {% if viewer.can_analyze %}{% set tabs = tabs + [('/analysis', 'Analysis', path.startswith('/analysis'))] %}{% endif %}
+    {% if viewer.is_admin %}{% set tabs = tabs + [('/admin', 'Admin', path.startswith('/admin'))] %}{% endif %}
+    <nav class="nav" aria-label="Site">
+      {% for href, text, here in tabs %}<a class="tab" href="{{ href }}"{% if here %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}
+      <span class="muted who" title="Signed in on this browser">{{ viewer.name }}</span>
     </nav>
     {% endif %}
     {% if logo_links.right %}<a class="logo-link logo-right" href="{{ logo_links.right }}" target="_blank" rel="noopener">
       <img class="logo" src="{{ logos.right }}" alt="School logo" width="48" height="48"></a>
     {% else %}<img class="logo logo-right" src="{{ logos.right }}" alt="School logo" width="48" height="48">{% endif %}
   </header>
-  <main>{% block content %}{% endblock %}</main>
-  <footer class="foot">Unofficial. Scores come from the public CyberPatriot scoreboard and may lag or change.</footer>
+  <main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+  <footer class="foot">Unofficial. Scores come from the public <a href="{{ logo_links.left }}" target="_blank" rel="noopener">CyberPatriot scoreboard</a> and may lag or change.</footer>
 </body>
 </html>

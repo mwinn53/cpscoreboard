@@ -107,7 +107,7 @@
   }
   var board = document.getElementById("board"), stale = document.getElementById("board-stale");
   var refresh = board ? (+board.getAttribute("data-refresh") || 60) * 1000 : 60000;
-  var lastOk = Date.now(), failing = false;
+  var lastOk = Date.now(), failing = false, shownStale = false;
   function tick() {
     document.querySelectorAll("#board .ago[data-at]").forEach(function (el) {
       var at = Date.parse(el.getAttribute("data-at"));
@@ -118,6 +118,14 @@
     if (failing || late) {
       stale.textContent = "⚠ Not updating: the page hasn't reached the server since " +
         new Date(lastOk).toLocaleTimeString() + ". Reconnecting… (the scores below may be out of date)";
+      stale.hidden = false;
+      stale.classList.remove("ok");
+      shownStale = true;
+    } else if (shownStale) {
+      // Say so once when updates resume (the notice is a polite live region), then clear it on the next tick.
+      shownStale = false;
+      stale.textContent = "✓ Updating again.";
+      stale.classList.add("ok");
       stale.hidden = false;
     } else if (!stale.hidden) {
       stale.hidden = true;
