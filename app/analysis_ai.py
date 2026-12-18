@@ -288,8 +288,9 @@ class AiNarratives:
     def settings(self) -> AiSettings:
         return AiSettings.load(self.board)
 
-    def ready(self) -> bool:
-        return self.settings.enabled and self.key.saved
+    def ready(self, is_admin: bool = False) -> bool:
+        """Whether this person can write a narrative: admins whenever a key is saved, coaches once the switch is on."""
+        return self.key.saved and (is_admin or self.settings.enabled)
 
     def _row(self, r) -> Generation:
         try:
@@ -340,13 +341,13 @@ class AiNarratives:
         with self.store.engine.begin() as conn:
             conn.execute(delete(ai_narratives).where(ai_narratives.c.round_id == round_id))
 
-    def over_cap(self) -> str | None:
-        """Why a generation can't start now, or None."""
+    def over_cap(self, is_admin: bool = False) -> str | None:
+        """Why this person can't start a generation now, or None."""
         s = self.settings
-        if not s.enabled:
-            return "AI narratives are switched off (Configuration)."
         if not self.key.get():
             return "No Anthropic API key is saved (Configuration)."
+        if not (s.enabled or is_admin):
+            return "Only admins can write narratives with AI for now (Configuration)."
         expected = self.average_cost() or cost(MODEL, 10_000, EXPECTED_OUTPUT)
         if self.month_spend() + expected > s.monthly_cap:
             return (f"This month's AI spending (${self.month_spend():.2f}) would pass the ${s.monthly_cap:g} cap. "

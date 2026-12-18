@@ -101,7 +101,7 @@ def test_refusals_and_the_cap_keep_the_template(setup):
     AiSettings(enabled=True, monthly_cap=0.05).save(ai.board)
     assert "cap" in ai.over_cap()
     AiSettings(enabled=False, monthly_cap=5).save(ai.board)
-    assert "switched off" in ai.over_cap()
+    assert "Only admins" in ai.over_cap() and ai.over_cap(is_admin=True) is None
 
 
 def test_estimate_counts_tokens(setup):
@@ -118,11 +118,13 @@ def test_coaches_write_and_switch_narratives(site, monkeypatch):  # noqa: F811
     assert 'id="ai"' in page and "No API key saved yet." in page
     info0 = admin.app.state.analysis.save(_synthetic())
     hint = admin.get(f"/analysis/reports/{info0.id}").text   # admins are told what's missing
-    assert "Coaches can write narratives with AI&#34; and save an Anthropic API key on Configuration" in hint \
-        or "Coaches can write narratives with AI\" and save an Anthropic API key on Configuration" in hint
+    assert "save an Anthropic API key on Configuration" in hint and "Write with AI</button>" not in hint
     assert admin.post("/admin/config/ai-key", data={"key": "sk-ant-x"}).status_code == 400   # no SECRETS_KEY
     ai.key.box = SecretBox(Fernet.generate_key().decode())
     assert admin.post("/admin/config/ai-key", data={"key": " sk-ant-x "}).status_code == 303 and ai.key.get() == "sk-ant-x"
+    # With a key, admins can write before the coaches' switch is on; coaches can't.
+    assert "Write with AI</button>" in admin.get(f"/analysis/reports/{info0.id}").text
+    assert ai.ready(is_admin=True) and not ai.ready() and "Only admins" in ai.over_cap()
     assert admin.post("/admin/config/ai", data={"enabled": "1", "monthly_cap": "abc", "effort": "medium"}).status_code == 400
     assert admin.post("/admin/config/ai", data={"enabled": "1", "monthly_cap": "5", "effort": "medium",
                                                 "default": "template"}).status_code == 303

@@ -417,9 +417,9 @@ across seasons.
 - **Groups:** national (the division), the state (the board's default state), the
   district (district schools plus ours) and our teams (the watchlist).
 - **AI-written narratives** (`app/analysis_ai.py`, off by default): with an Anthropic API
-  key saved on /admin/config (encrypted with `SECRETS_KEY`) and the switch on, a coach
-  presses **Write with AI** on a report (until both are set, an admin sees there what's
-  missing). Claude (`claude-opus-5-5`, adaptive thinking,
+  key saved on /admin/config (encrypted with `SECRETS_KEY`), an admin can press **Write
+  with AI** on a report (without a key, the report says so); coaches can too once
+  **Coaches can write narratives with AI too** is on. Claude (`claude-opus-5-5`, adaptive thinking,
   effort set on /admin/config) gets the report's numbers, the template narrative as a
   factual baseline and the coaches' notes as context only, and answers in a fixed JSON
   shape: the same sections and "In brief" lists. Every number in the answer is checked
