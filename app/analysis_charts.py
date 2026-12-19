@@ -767,7 +767,8 @@ def cutoff_legend(r: RoundReport) -> str:
     a = r.advance
     if not a or not a.awards:
         return ""
-    return legend([Item("Top 3 in another state", "award"), Item(f"Top 3 in {r.state}", "award-ring")])
+    return legend([Item(f"Top 3 in {r.state}", "award-ring", toggle=".award-ring"),
+                   Item("Top 3 in another state", "award", toggle=".dot.award")])
 
 
 def _hours(v: float) -> str:
