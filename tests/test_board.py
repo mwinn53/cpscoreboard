@@ -470,3 +470,33 @@ def test_board_marks_times_for_the_browser_and_has_a_stale_notice(site):  # noqa
     page = admin.get("/").text
     assert 'id="board-stale"' in page and 'aria-live="polite"' in page and 'data-refresh="' in page
     assert re.search(r'class="ago" data-at="\d{4}-\d\d-\d\dT[^"]*\+00:00"', page)
+
+
+def test_search_says_when_the_filters_hide_a_match_and_offers_show_all(site):  # noqa: F811
+    """#114: a search outside the Division and State filters says so; a capped table offers the rest."""
+    admin = make_admin(site)
+    wait_for_replay(admin)
+    teams = admin.get("/api/scores").json()["teams"]
+    t = next(x for x in teams if x["location"] and x["location"] != "TX")
+    hidden = admin.get("/partials/board", params={"q": t["team_number"], "state": "TX", "division": "all"}).text
+    assert "No teams match these filters." in hidden and "1 match outside these filters." in hidden
+    assert f'href="/?q={t["team_number"]}&amp;division=all&amp;state=all' in hidden
+    assert "data-set='{\"division\": \"all\", \"state\": \"all\"}'" in hidden
+    found = admin.get("/partials/board", params={"q": t["team_number"], "state": "all", "division": "all"}).text
+    assert "outside these filters" not in found and "No teams match" not in found
+
+    capped = admin.get("/partials/board", params={"state": "all", "division": "all"}).text   # 100 rows by default
+    assert capped.count('<td class="team">') == 100
+    assert f"Show all {len(teams)} teams" in capped and "limit=0" in capped
+    assert "Show all" not in admin.get("/partials/board", params={"state": "all", "division": "all", "limit": 0}).text
+
+
+def test_trend_rows_are_one_line_with_the_note_once(site):  # noqa: F811
+    admin = make_admin(site)
+    wait_for_replay(admin)
+    number = admin.get("/api/scores").json()["teams"][0]["team_number"]
+    admin.post("/admin/board/watch", data={"team": number})
+    page = admin.get("/").text
+    assert page.count("shows this round&#39;s trend") + page.count("shows this round's trend") == 1
+    spark = admin.get(f"/partials/spark/{number}").text
+    assert "This round, since" in spark and "spark-note" not in spark      # only in the link's title now

@@ -127,10 +127,15 @@ def _board(request: Request, q: str, division: str | None, state: str | None, li
         rows = [t for t in rows if t.division.casefold() == division.casefold()]
     if state != ALL:
         rows = [t for t in rows if t.location.casefold() == state.casefold()]
+    outside = 0
     if q:
         needle = q.strip().lower()
-        rows = [t for t in rows
-                if needle in t.team_number.lower() or needle in aliases.get(t.team_number, "").lower()]
+
+        def found(t: TeamScore) -> bool:
+            return needle in t.team_number.lower() or needle in aliases.get(t.team_number, "").lower()
+        rows = [t for t in rows if found(t)]
+        # Matches the Division and State filters hide, so a search never looks broken (#114).
+        outside = sum(1 for t in teams if found(t)) - len(rows)
     watch = board.watchlist
     watched = [by_number[n] for n in watch if n in by_number]
 
@@ -161,6 +166,7 @@ def _board(request: Request, q: str, division: str | None, state: str | None, li
         "changes": st.changes,
         "rows": shown,
         "matched": len(rows),
+        "outside": outside,
         "shown_on_board": len(teams),
         "cols": columns(shown),
         "watch_cols": columns(watched, school=False),  # all one school; it's in the heading

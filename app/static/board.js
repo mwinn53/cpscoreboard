@@ -1,11 +1,17 @@
 // Expandable rows on the scoreboard: the ▸ button under a team inserts a row with this
 // round's sparklines (/partials/spark/<team>). Open rows survive the board's auto-refresh:
 // they're re-inserted from the last copy at once, then refreshed in the background.
-// The watched teams' rows (the first table) open by default; one the viewer closes stays closed.
+// The watched teams' rows (the first table) open by default; one the viewer closes stays closed,
+// also after a reload (remembered in this browser).
 (function () {
   "use strict";
+  var STORE = "board-closed";
   var open = new Set();   // "tableIndex:team"
   var closed = new Set(); // watched rows the viewer closed
+  try { JSON.parse(localStorage.getItem(STORE) || "[]").forEach(function (k) { closed.add(k); }); } catch (e) { /* none */ }
+  function saveClosed() {
+    try { localStorage.setItem(STORE, JSON.stringify(Array.from(closed))); } catch (e) { /* private mode */ }
+  }
   var cache = {};         // team -> last HTML
 
   function keyOf(btn) {
@@ -45,7 +51,29 @@
     var key = keyOf(btn);
     if (btn.getAttribute("aria-expanded") === "true") { collapse(btn); open.delete(key); closed.add(key); }
     else { expand(btn); open.add(key); closed.delete(key); }
+    saveClosed();
   });
+
+  // "Search all divisions and states" and "Show all": set the filters in the header and refresh in place.
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest("#board a.filter-link[data-set]");
+    var form = document.getElementById("filters");
+    if (!link || !form) return;
+    e.preventDefault();
+    var set = JSON.parse(link.getAttribute("data-set"));
+    Object.keys(set).forEach(function (name) { if (form.elements[name]) form.elements[name].value = set[name]; });
+    form.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  // Headings stick to the window, not the table's scroll box, whenever the table fits its box.
+  function fit() {
+    document.querySelectorAll("#board .table-wrap").forEach(function (wrap) {
+      wrap.classList.remove("fits");
+      var table = wrap.querySelector("table");
+      if (table && table.scrollWidth <= wrap.clientWidth + 1) wrap.classList.add("fits");
+    });
+  }
+  window.addEventListener("resize", fit);
 
   function restore() {
     document.querySelectorAll("#board table.watch-table button.expand").forEach(function (btn) {
@@ -93,7 +121,7 @@
     if (e.detail.target && e.detail.target.id === "board") focusKey = focusKeyOf(document.activeElement);
   });
   document.body.addEventListener("htmx:afterSwap", function (e) {
-    if (e.detail.target && e.detail.target.id === "board") { restore(); refocus(); }
+    if (e.detail.target && e.detail.target.id === "board") { fit(); restore(); refocus(); }
   });
 
   // "Data as of" keeps counting between refreshes, and a notice appears when refreshes stop arriving,
@@ -141,6 +169,7 @@
     if (e.detail.target && e.detail.target.id === "board") { failing = true; tick(); }
   });
   setInterval(tick, 5000);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", restore);
-  else restore();
+  function start() { fit(); restore(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();
