@@ -141,3 +141,31 @@ def test_the_cutoff_chart_shows_the_whole_field(analysis):
     assert f"{HIGH}" in chart and "+78 vs the cutoff" in chart and "−42 vs the cutoff" in chart
     semis = round_report(analysis, analysis.save(_sample(19, "sf", INTRO)), "GA", timeline=False)
     assert "3 teams proceed to the National Finals" in cutoff_chart(semis)
+
+
+def test_the_top_three_in_each_state_after_the_state_round(site):  # noqa: F811
+    """AFA State Awards: green on the cutoff chart (ringed in our state), and a collapsed table by state."""
+    from test_auth import make_admin
+    admin = make_admin(site)
+    store = admin.app.state.analysis
+    store.save(_sample(19, "r2", INTRO))
+    info = store.save(_sample(19, "state", [100.0] * 100))
+    r = round_report(store, info, "GA", timeline=False)
+    a = r.advance
+    assert list(a.awards) == ["GA", "TX"]                                    # our state first
+    assert [d.team.team_number for d in a.awards["GA"]] == ["19-0000", "19-0004", "19-0008"]
+    assert [d.team.team_number for d in a.awards["TX"]] == ["19-0001", "19-0002", "19-0003"]
+    chart = cutoff_chart(r)
+    assert chart.count('class="dot award"') == 3 and chart.count('class="award-ring"') == 3
+    assert "top 3 in TX" in chart and "top 3 in GA" in chart
+    page = admin.get(f"/analysis/reports/{info.id}").text
+    assert "Top 3 in each state (AFA State Awards) · 2 states" in page and "Top 3 in another state" in page
+    table = page[page.index('<details class="table-view awards">'):]
+    table = table[:table.index("</details>")]
+    assert table.index("19-0000") < table.index("19-0001") and '<td class="num made">+118</td>' in table
+
+
+def test_no_awards_before_the_state_round(analysis):
+    _history(analysis)
+    intro = round_report(analysis, analysis.save(_sample(19, "r2", INTRO)), "GA", timeline=False)
+    assert intro.advance.awards == {} and "award" not in cutoff_chart(intro)

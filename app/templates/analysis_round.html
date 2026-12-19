@@ -253,7 +253,7 @@
 {% else %}
 {% if n.advance_teams %}<ul class="narrative">{% for line in n.advance_teams %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
 <div class="charts">
-  {{ card('Above and below the cutoff', charts.cutoff, legend, 'wide') }}
+  {{ card('Above and below the cutoff', charts.cutoff, legend ~ cutoff_legend, 'wide') }}
 </div>
 <div class="table-wrap">
 <table class="board">
@@ -270,6 +270,25 @@
   {% endfor %}</tbody>
 </table>
 </div>
+{% if a.awards %}
+<details class="table-view awards">
+  <summary>Top 3 in each state (AFA State Awards) · {{ a.awards | length }} states</summary>
+  <div class="table-wrap">
+  <table class="board">
+    <thead><tr><th>State</th><th class="num">Place</th><th>Team</th><th class="num">Combined</th>
+      <th class="num" title="Points above (+) or below (−) the Semifinals cutoff">Semifinals Cutoff ({{ a.cut | num }} points)</th></tr></thead>
+    <tbody>{% for loc, top in a.awards.items() %}{% for d in top %}
+    {% set m = d.value - a.cut %}
+    <tr data-team="{{ d.team.team_number }}" class="{{ 'ours' if d.team.grp == 'ems' else ('state-row' if loc == r.state else '') }}">
+      <td>{{ loc if loop.first }}</td><td class="num">{{ 1 + (top | selectattr('value', 'gt', d.value) | list | length) }}</td>
+      <td>{{ d.team.team_number }}{% if d.team.name %} <span class="muted">{{ d.team.name }}</span>{% endif %}</td>
+      <td class="num">{{ d.value | num }}</td>
+      <td class="num {{ 'made' if m >= 0 else 'missed' }}">{{ '0' if m == 0 else m | signed }}</td></tr>
+    {% endfor %}{% endfor %}</tbody>
+  </table>
+  </div>
+</details>
+{% endif %}
 {% endif %}
 {% endif %}
 
