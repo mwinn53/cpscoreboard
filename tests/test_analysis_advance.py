@@ -6,7 +6,7 @@ import pytest
 
 from app.analysis import round_report
 from app.analysis_advance import model
-from app.analysis_charts import advance_chart, advance_legend, cutoff_chart
+from app.analysis_charts import advance_chart, advance_legend, cutoff_chart, cutoff_legend
 from app.analysis_store import EMS, FINAL, LEGACY, AnalysisStore, Sample, TeamRow
 from app.store import SnapshotStore
 from test_auth import site  # noqa: F401 (fixture)
@@ -160,6 +160,9 @@ def test_the_top_three_in_each_state_after_the_state_round(site):  # noqa: F811
     assert "top 3 in TX" in chart and "top 3 in GA" in chart
     page = admin.get(f"/analysis/reports/{info.id}").text
     assert "Top 3 in each state (AFA State Awards) · 2 states" in page and "Top 3 in another state" in page
+    legend = cutoff_legend(r)                       # filterable, our state's first
+    assert 'data-toggle=".award-ring"' in legend and 'data-toggle=".dot.award"' in legend
+    assert legend.index("Top 3 in GA") < legend.index("Top 3 in another state")
     table = page[page.index('<details class="table-view awards">'):]
     table = table[:table.index("</details>")]
     assert table.index("19-0000") < table.index("19-0001") and '<td class="num made">+118</td>' in table
