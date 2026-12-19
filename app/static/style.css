@@ -272,7 +272,7 @@ svg.chart .ref-label, svg.chart .point-label { fill: var(--muted); font-size: 11
 /* Cutoff chart: the teams in the hunt after the Introductory Round; the line is drawn solid, not dashed. */
 svg.chart .hunt { fill: var(--s1); fill-opacity: 0.08; stroke: var(--s1); stroke-opacity: 0.35; stroke-dasharray: 3 3; }
 /* AFA State Awards on the cutoff chart: other states' top 3 small solid green, our state's ringed in green. */
-svg.chart .dot.award { fill: var(--up); stroke: var(--surface); stroke-width: 0.75; }
+svg.chart .award-dot { fill: var(--up); stroke: var(--surface); stroke-width: 0.75; pointer-events: none; }
 svg.chart .award-ring { fill: none; stroke: var(--up); stroke-width: 2; pointer-events: none; }
 .legend .key.award { background: var(--up); width: 8px; height: 8px; }
 .legend .key.award-ring { background: transparent; box-shadow: inset 0 0 0 2px var(--up); }
