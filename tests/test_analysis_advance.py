@@ -156,12 +156,13 @@ def test_the_top_three_in_each_state_after_the_state_round(site):  # noqa: F811
     assert [d.team.team_number for d in a.awards["GA"]] == ["19-0000", "19-0004", "19-0008"]
     assert [d.team.team_number for d in a.awards["TX"]] == ["19-0001", "19-0002", "19-0003"]
     chart = cutoff_chart(r)
-    assert chart.count('class="dot award"') == 3 and chart.count('class="award-ring"') == 3
+    assert chart.count('class="award-dot"') == 3 and chart.count('class="award-ring"') == 3
+    assert chart.count('<circle class="dot ') == 100                  # every team keeps its own dot under the layer
     assert "top 3 in TX" in chart and "top 3 in GA" in chart
     page = admin.get(f"/analysis/reports/{info.id}").text
     assert "Top 3 in each state (AFA State Awards) · 2 states" in page and "Top 3 in another state" in page
     legend = cutoff_legend(r)                       # filterable, our state's first
-    assert 'data-toggle=".award-ring"' in legend and 'data-toggle=".dot.award"' in legend
+    assert 'data-toggle=".award-ring"' in legend and 'data-toggle=".award-dot"' in legend
     assert legend.index("Top 3 in GA") < legend.index("Top 3 in another state")
     table = page[page.index('<details class="table-view awards">'):]
     table = table[:table.index("</details>")]

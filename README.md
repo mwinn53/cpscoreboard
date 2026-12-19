@@ -509,8 +509,9 @@ across seasons.
   - **With the State Round** and **with the Semifinal**, **Above and below the cutoff**
     shows every team as a dot on the score that counts, with the cutoff (a bold green line
     labeled with its points) and how many teams fall below it and proceed. After the State Round
-    it also marks the AFA State Awards: other states' top 3 as small solid green dots, the
-    report's state's top 3 ringed in green; and a collapsed **Top 3 in each state** table
+    it also marks the AFA State Awards as a layer over each team's own dot (other states' top
+    3 with a small solid green dot, the report's state's ringed in green; either can be hidden
+    from the legend, leaving the team's dot); and a collapsed **Top 3 in each state** table
     under ours lists them by state (the report's state first), with each one's margin to the
     Semifinals cutoff.
   - **With the State Round:** the exact combined line, each team's margin to it
